@@ -1,4 +1,5 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mx Frequency-Noise Budget</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -228,7 +229,7 @@ details.derive > .body p, details.derive > .body li { font-size: 15px; }
 table.pathtab td, table.symtab td { white-space: normal; vertical-align: top; }
 table.symtab td:first-child { white-space: nowrap; }
 table.pathtab th { text-align: left; }
-@media (max-width: 640px) { .prose dl.sym { grid-template-columns: minmax(0, 1fr); gap: 2px; } .prose dl.sym dd { margin-bottom: 6px; } details.derive > summary .tag { display: none; } details.derive > summary { padding-right: 14px; } }
+@media (max-width: 640px) { .prose dl.sym { grid-template-columns: minmax(0, 1fr); gap: 2px; } .prose dl.sym dd { margin-bottom: 6px; } details.derive > summary .tag { display: none; } details.derive > summary { padding-right: 14px; } .prose .eq { font-size: 13px; } }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 footer { font-size: 12.5px; color: var(--muted); display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
 
@@ -243,6 +244,9 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
 .dl a:hover { border-color: var(--accent); }
 .strip3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 760px) { .strip3 { grid-template-columns: 1fr; } }
+/* single-column grids take the available width, so a wide equation, code block or table scrolls
+   inside its own box instead of widening the page on a phone */
+.pane, .prose, .prose ul, .prose ol, .explain, .explain ol, .explain ul, details.derive > .body, figure { grid-template-columns: minmax(0, 1fr); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -703,7 +707,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
         <p><b>Slow \(\psi\)</b> (\(f\ll\Gamma_{\rm eff}\)). The loop stays in balance by moving its frequency until the spins supply \(-\psi\). By step 2 that takes \(\delta f_0=\Gamma_{\rm eff}\,\psi\), so \(S_{f_0}=\Gamma_{\rm eff}^2S_\psi\). White phase noise in the loop becomes white frequency noise of the oscillator, and the oscillator's phase wanders without bound, as a random walk.</p>
         <p><b>Fast \(\psi\)</b> (\(f\gg\Gamma_{\rm eff}\)). The spins cannot follow, so the balance does not change, and \(\psi\) simply rides on the signal as phase: \(S_\varphi=S_\psi\), that is, \(S_{f_0}=f^2S_\psi\) (fact 3).</p>
         <p>The first-order resonator joins the two limits smoothly, \(S_\varphi=S_\psi\,(1+\Gamma_{\rm eff}^2/f^2)\). This is Leeson's formula, with \(\Gamma_{\rm eff}\) in the place of the familiar \(f_0/2Q_L\) of an electronic oscillator; both are the inverse of the resonator's phase slope, in hertz per radian.</p>
-        <p><b>In field units.</b> With \(S_\psi=S_{\varphi,\rm add}=2r^2/m^2\), the floor is \(\sqrt{S_{f_0}}=\sqrt2\,\Gamma_{\rm eff}\,r/m\) in Hz/√Hz, and dividing by \(\gamma\) gives the field. With the defaults: \(\sqrt2\times170\times1.04\times10^{-6}/0.35=7.1\times10^{-4}\) Hz/√Hz, or 0.10 pT/√Hz.</p>
+        <p><b>In field units.</b> With \(S_\psi=S_{\varphi,\rm add}=2r^2/m^2\), the floor is \(\sqrt{S_{f_0}}=\sqrt2\,\Gamma_{\rm eff}\,r/m\) in Hz/√Hz, and dividing by \(\gamma\) gives the field. With the defaults: \(\sqrt2\times170\times1.04\times10^{-6}/0.35\) \(=7.1\times10^{-4}\) Hz/√Hz, or 0.10 pT/√Hz.</p>
       </div>
     </details>
 
@@ -760,7 +764,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
       <div class="body">
         <p><b>Sense.</b> If the measured node is a resistor \(R_s\) carrying the laser current, \(V=IR_s\), and relative changes are equal: \(\delta V/V_{DC}=\delta I/I_0\). The DC level then implies \(R_s=V_{DC}/I_0=1.29\) kΩ.</p>
         <p><b>Anode.</b> If the node is the VCSEL's own terminal, the voltage changes with current along the diode's V–I curve: \(\delta V=r_d\,\delta I\).</p>
-        <p>The ratio of the two is \((\delta V/r_d)/(I_0\,\delta V/V_{DC})=V_{DC}/(I_0r_d)=1.761/(1.36\ {\rm mA}\times141\ \Omega)=9.2\). A diode's small-signal resistance is much lower than its DC ratio \(V/I\), so the same voltage noise implies far more current noise. The comparator jitter, which the high-frequency floor of the readings caps, is what rules the anode reading out.</p>
+        <p>The ratio of the two is \((\delta V/r_d)/(I_0\,\delta V/V_{DC})\) \(=V_{DC}/(I_0r_d)\) \(=1.761/(1.36\ {\rm mA}\times141\ \Omega)\) \(=9.2\). A diode's small-signal resistance is much lower than its DC ratio \(V/I\), so the same voltage noise implies far more current noise. The comparator jitter, which the high-frequency floor of the readings caps, is what rules the anode reading out.</p>
       </div>
     </details>
 
@@ -774,7 +778,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
     <div class="eq">\[ \delta\Gamma_2=\Gamma_P\,\delta\ln R_p=\Gamma_P\Big(\frac{\delta P}{P}-\frac{2x}{1+x^2}\,\frac{\delta\nu}{\Gamma_{\rm opt}}\Big). \]</div>
     <p>The cell's <b>transmission</b> follows the Beer–Lambert law:</p>
     <div class="eq">\[ \mathcal T=e^{-{\rm OD}\,L(x)}:\qquad \frac{\partial\ln\mathcal T}{\partial\nu}=\frac{\rm OD}{\Gamma_{\rm opt}}\,\frac{2x}{(1+x^2)^2}. \]</div>
-    <p>The signal amplitude follows the transmitted power \(P_T=P\,\mathcal T\), so \(\delta\ln A=\delta\ln P_T=(\eta/P_0)\,\delta I+(\partial\ln\mathcal T/\partial\nu)(d\nu/dI)\,\delta I\). At line centre (\(x=0\)) three slopes vanish (power to light shift, wavelength to pumping, wavelength to transmission), while the wavelength-to-light-shift slope is largest.</p>
+    <p>The signal amplitude follows the transmitted power \(P_T=P\,\mathcal T\), so \(\delta\ln A=\delta\ln P_T\) \(=(\eta/P_0)\,\delta I\) \({}+(\partial\ln\mathcal T/\partial\nu)(d\nu/dI)\,\delta I\). At line centre (\(x=0\)) three slopes vanish (power to light shift, wavelength to pumping, wavelength to transmission), while the wavelength-to-light-shift slope is largest.</p>
     <dl class="sym" data-step="5">
       <dt>\(\nu_a\)</dt><dd>Centre of the effective optical line. Best read as the laser frequency at which the light shift vanishes (step 10).</dd>
       <dt>\(\Gamma_{\rm opt}\)</dt><dd>Half-width of the optical line: 300 MHz, assumed (Doppler-broadened, cell near 90 °C).</dd>
@@ -799,7 +803,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
         <p><b>Derivatives.</b> At fixed detuning \(f_{LS}\propto P\), so \(\partial f_{LS}/\partial\ln P=f_{LS}=2A_{LS}D\). At fixed power, with \(dx=d\nu/\Gamma_{\rm opt}\) and the quotient rule,</p>
         <div class="eq">\[ D'(x)=\frac{(1+x^2)-x\cdot2x}{(1+x^2)^2}=\frac{1-x^2}{(1+x^2)^2},\qquad \frac{L'(x)}{L(x)}=-\frac{2x}{1+x^2}. \]</div>
         <p><b>Pumping.</b> Each pumping cycle scrambles the precessing spin, so the pumping rate adds to the relaxation: \(\Gamma_P\propto R_p\propto P\,L(x)\), and \(\delta\Gamma_2=\Gamma_P\,[\delta\ln P+(L'/L)\,\delta x]\).</p>
-        <p><b>Transmission.</b> Absorption removes a fixed fraction of the light per unit length, so the intensity decays exponentially along the cell and \(\ln\mathcal T=-{\rm OD}\,L(x)\). Differentiating, \(\partial\ln\mathcal T/\partial x=-{\rm OD}\,L'(x)={\rm OD}\cdot2x/(1+x^2)^2\).</p>
+        <p><b>Transmission.</b> Absorption removes a fixed fraction of the light per unit length, so the intensity decays exponentially along the cell and \(\ln\mathcal T=-{\rm OD}\,L(x)\). Differentiating, \(\partial\ln\mathcal T/\partial x=-{\rm OD}\,L'(x)\) \(={\rm OD}\cdot2x/(1+x^2)^2\).</p>
         <p><b>Line centre.</b> At \(x=0\), \(D=0\), \(L'=0\) and \(D'=1\). To first order, power noise cannot reach the light shift, and frequency noise cannot reach pumping or transmission; but frequency noise reaches the light shift with the full slope \(2A_{LS}/\Gamma_{\rm opt}\). This is the lever behind step 6.</p>
       </div>
     </details>
@@ -1021,7 +1025,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
       <div class="body">
         <p>Each period gives \(c_k=K\,a_k\,\delta I_{\rm code}+\text{noise}_k\), with noise of variance \(\sigma_c^2\). Because \(W\) suppresses slow fluctuations, the noise of different periods is close to independent. Minimise \(\sum_k(c_k-Ka_k\delta I_{\rm code})^2\) over \(K\) by setting its derivative to zero:</p>
         <div class="eq">\[ \sum_ka_k\,\big(c_k-\hat Ka_k\delta I_{\rm code}\big)=0\ \Rightarrow\ \hat K=\frac{\sum_kc_ka_k}{\delta I_{\rm code}\sum_ka_k^2},\qquad {\rm var}\,\hat K=\frac{\sum_ka_k^2\,\sigma_c^2}{\delta I_{\rm code}^2\big(\sum_ka_k^2\big)^2}=\frac{\sigma_c^2}{\delta I_{\rm code}^2\sum_ka_k^2}. \]</div>
-        <p><b>Worked example.</b> Ten minutes at \(T_m=0.8\) s is 750 periods, or ten blocks of 75: 0, 4, 8, 16, 0, 4, 8, 16, 0, 4 codes. Then \(\sum a_k^2=75\times688=51\,600\), whose square root is 227, and \(\sigma_K=0.27\ {\rm Hz}/(0.0458\ \mu{\rm A}\times227)=0.026\) Hz/µA.</p>
+        <p><b>Worked example.</b> Ten minutes at \(T_m=0.8\) s is 750 periods, or ten blocks of 75: 0, 4, 8, 16, 0, 4, 8, 16, 0, 4 codes. Then \(\sum a_k^2=75\times688=51\,600\), whose square root is 227, and \(\sigma_K=0.27\ {\rm Hz}/(0.0458\ \mu{\rm A}\times227)\) \(=0.026\) Hz/µA.</p>
         <p>Periods weigh in as \(a_k^2\): in each pass the 16-code block carries 256/336 = 76 % of the information. The zero-step blocks carry none about \(K\), but their \(c_k\) should scatter around zero by \(\sigma_c\), which checks the fit. Averaging \(c_k/(a_k\delta I_{\rm code})\) block by block shows whether the response is linear in the step (see the box after next).</p>
       </div>
     </details>
@@ -1034,7 +1038,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
         <p>so a frequency step of half-height \(h\) puts a sinusoid of amplitude \((4/\pi)h\) at \(1/T_m\). The blocks change \(h\) but not the phase, so over the record the fundamental averages to \(Y_1=(4/\pi)\,\bar a\,K\,\delta I_{\rm code}\).</p>
         <p>The one-sided periodogram of \(N\) readings is \(\hat S(f)=\frac{2}{Nf_s}\big|\sum_ny_ne^{-2\pi i f t_n}\big|^2\). A sinusoid of amplitude \(Y_1\) at \(f=1/T_m\) gives \(|\sum|=NY_1/2\), so \(\hat S=T_{\rm rec}Y_1^2/2\) with \(T_{\rm rec}=N/f_s\): all its power, \(Y_1^2/2\), lands in one bin of width \(1/T_{\rm rec}\). Noise makes \(\hat S\) scatter around \(S_y\). Requiring the peak to stand 30 times above the noise,</p>
         <div class="eq">\[ \frac{T_{\rm rec}Y_1^2}{2S_y}\ge30\quad\Longrightarrow\quad Y_1\ge\sqrt{\frac{60\,S_y}{T_{\rm rec}}}, \]</div>
-        <p>which, with \(Y_1\) from above, is \(K_{\min}\). For 20 minutes, \(S_y(1.25\ {\rm Hz})\approx(0.255\ {\rm Hz})^2\)/Hz and \(\bar a=7\), so \(Y_1\ge0.057\) Hz and \(K_{\min}=0.057/(1.27\times7\times0.0458)=0.14\) Hz/µA.</p>
+        <p>which, with \(Y_1\) from above, is \(K_{\min}\). For 20 minutes, \(S_y(1.25\ {\rm Hz})\approx(0.255\ {\rm Hz})^2\)/Hz and \(\bar a=7\), so \(Y_1\ge0.057\) Hz and \(K_{\min}=0.057/(1.27\times7\times0.0458)\) \(=0.14\) Hz/µA.</p>
         <p><b>Why so high a threshold.</b> In noise alone, each periodogram value is \(S_y\) times an exponential random variable (fact 6), which exceeds 30 with probability \(e^{-30}\approx10^{-13}\). The search covers ±4 % of 1.25 Hz, about a hundred independent frequencies for a 20-minute record, so noise never passes. A false detection would be costly: the alignment and fit that follow would return a confident but meaningless \(K\). The price is that finding the modulation needs a coupling about eight times \(\sigma_K\). Once the modulation is found, the fit uses everything known about it and is far more precise.</p>
       </div>
     </details>
