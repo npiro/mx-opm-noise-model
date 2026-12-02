@@ -72,6 +72,7 @@ code, .mono { font-family: var(--f-mono); font-size: 0.92em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .lede { font-size: 17px; color: var(--muted); max-width: 72ch; }
+.companion { font-size: 14px; color: var(--muted); max-width: 86ch; }
 header { display: grid; gap: 12px; }
 .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 
@@ -255,6 +256,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
     <div class="eyebrow">MatterDecoders · Mx-OPM · self-oscillating loop at 14.57 kHz · ⁸⁷Rb</div>
     <h1>Mx Frequency-Noise Budget</h1>
     <p class="lede">A noise model of the frequency readings: from the laser driver, through the VCSEL and the atoms, around the self-oscillating loop, into the comparator and the timer. It is compared live against the 5-minute log of 5 October 2026. Every slider re-runs the model.</p>
+    <p class="companion">Companion page: <a href="https://npiro.github.io/mx-opm-noise-model/bias-modulation-lockin/" target="_blank" rel="noopener">Bias Modulation Lock-in</a>. It asks whether modulating the bias field and demodulating at that frequency would raise the SNR. For this sensor it would not: the f<sup>−0.73</sup> rise enters as a field at the cell, together with the signal.</p>
   </header>
 
   <section class="answers" aria-label="Findings">
