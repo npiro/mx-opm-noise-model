@@ -211,6 +211,24 @@ td.txt { white-space: normal; text-align: left; }
 .prose ul, .prose ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
 .prose .eq { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .note { background: var(--tint); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+/* maths: symbol lists and derivation drop-downs */
+.prose dl.sym { margin: 0; display: grid; grid-template-columns: minmax(5.5em, max-content) minmax(0, 1fr); align-items: baseline; gap: 5px 18px; padding: 10px 0 10px 14px; border-left: 3px solid var(--line); font-size: 14px; }
+.prose dl.sym::before { content: "Symbols"; grid-column: 1 / -1; font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.prose dl.sym dt { color: var(--ink); }
+.prose dl.sym dd { margin: 0; color: var(--muted); }
+details.derive { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+details.derive > summary { cursor: pointer; list-style: none; display: block; position: relative; padding: 10px 120px 10px 36px; font-weight: 600; font-size: 15px; border-radius: 8px; }
+details.derive > summary::-webkit-details-marker { display: none; }
+details.derive > summary::before { content: "+"; position: absolute; left: 14px; top: 10px; font-family: var(--f-mono); color: var(--accent); }
+details.derive[open] > summary::before { content: "–"; }
+details.derive > summary:hover { background: var(--tint); }
+details.derive > summary .tag { position: absolute; right: 14px; top: 13px; font-family: var(--f-mono); font-size: 11px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+details.derive > .body { display: grid; gap: 10px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+details.derive > .body p, details.derive > .body li { font-size: 15px; }
+table.pathtab td, table.symtab td { white-space: normal; vertical-align: top; }
+table.symtab td:first-child { white-space: nowrap; }
+table.pathtab th { text-align: left; }
+@media (max-width: 640px) { .prose dl.sym { grid-template-columns: minmax(0, 1fr); gap: 2px; } .prose dl.sym dd { margin-bottom: 6px; } details.derive > summary .tag { display: none; } details.derive > summary { padding-right: 14px; } }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 footer { font-size: 12.5px; color: var(--muted); display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
 
@@ -433,7 +451,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
               <p>Bench counter (one reading per line, as on 5 October) or the STM32 stream (<code>Time_s,Frequency_Hz</code>). Record for <span id="tk-rec"></span> or more, starting at least 20 s after the ATtiny resets. Periods recorded before the modulation starts, or with lost lock, are found and dropped.</p></li>
             <li><h4>Analyse</h4>
               <pre class="code" id="tk-cmd"></pre>
-              <p>The script writes a PNG and a JSON report beside the log. It prints the period it found (and so the ATtiny clock error), K with its error and sign (positive: frequency rises with current), the response of each block, and the share of the 5 October noise at 1 Hz and 10 Hz that this K explains. If the square wave is not found it prints the smallest K the record could have revealed instead. Repeating the run at three or four laser temperatures maps K across the absorption line; a sign change locates the light-shift zero.</p></li>
+              <p>The script writes a PNG and a JSON report beside the log. It prints the period it found (and so the ATtiny clock error), K with its error and sign (positive: frequency rises with current), the response of each block, and the share of the 5 October noise at 1 Hz and 10 Hz that this K explains. If the square wave is not found it prints the smallest K the record could have revealed instead. Repeating the run at three or four laser temperatures maps K across the line: |K| is largest at the light-shift zero and changes sign one optical half-width either side, where the light shift itself peaks.</p></li>
           </ol>
           <div class="dl">
             <a href="https://github.com/npiro/mx-opm-noise-model/blob/main/laser_current_test/laser_current_modulation_test.py" target="_blank" rel="noopener">Analysis script (.py, numpy + matplotlib) ↗</a>
@@ -489,89 +507,564 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
 
   <!-- MATH -->
   <section class="pane prose" id="pane-math" role="tabpanel" aria-labelledby="t-math" hidden>
-    <p class="lede">The model in ten steps, and the test that measures its key coupling in an eleventh. Spectra are one-sided: S for power spectral density, √S for amplitude spectral density. Frequencies are in hertz, including the linewidths Γ (half-widths at half maximum).</p>
+    <p class="lede">The model in ten steps, and the test that measures its key coupling in an eleventh. Each step states its result, then lists every symbol it uses. The boxes marked + work through the reasoning the way a textbook would; open them where a step is not obvious.</p>
 
+    <h2>Conventions</h2>
+    <p>Three different frequencies appear, and the notation keeps them apart:</p>
+    <ul>
+      <li>\(f\) is always a <b>Fourier frequency</b>: the frequency at which a spectrum is evaluated, that is, how fast something fluctuates. The readings' spectrum runs from 0 to 96 Hz.</li>
+      <li>\(f_0\) is the frequency of the <b>Mx oscillation</b> that the counter reads, 14 574.8 Hz. Its fluctuation \(\delta f_0(t)\) is the noise this page explains, and \(S_{f_0}(f)\) is its spectrum.</li>
+      <li>\(\nu\) is the <b>optical frequency of the laser</b>, about 377 THz. \(\delta\nu\) is how far the laser moves from its set point.</li>
+    </ul>
+    <p>A \(\delta\) in front of a quantity means its small fluctuation about the operating point, and \(\delta\ln q=\delta q/q\) is a relative change. Spectra are <b>one-sided</b>: \(S_q(f)\), for \(f\ge0\), is the power spectral density (PSD) of \(q\), in units of \(q^2\)/Hz, and \(\sqrt{S_q}\) is the amplitude spectral density (ASD). Frequency PSDs are in Hz²/Hz, so their ASDs are in Hz/√Hz, as on the plots. Linewidths \(\Gamma\) are half-widths at half maximum, in hertz rather than rad/s.</p>
+
+    <details class="derive">
+      <summary>Spectral densities: the six facts the model uses <span class="tag">background</span></summary>
+      <div class="body">
+        <p><b>1. Definition.</b> For a stationary random signal \(q(t)\) with zero mean and autocorrelation \(R_q(t')=\langle q(t)\,q(t+t')\rangle\), the one-sided PSD is twice the Fourier transform of the autocorrelation (the Wiener–Khinchin theorem), kept for positive frequencies:</p>
+        <div class="eq">\[ S_q(f)=2\int_{-\infty}^{\infty}R_q(t')\,e^{-2\pi i f t'}\,dt'\quad(f\ge0),\qquad\text{so that}\qquad \langle q^2\rangle=R_q(0)=\int_0^\infty S_q(f)\,df. \]</div>
+        <p>\(S_q(f)\,df\) is the share of the variance carried by fluctuations between \(f\) and \(f+df\). The factor 2 folds the negative frequencies, which carry the same power, onto the positive ones.</p>
+        <p><b>2. Linear filters.</b> If \(q\) passes through a linear, time-invariant system with frequency response \(H(f)\) (the complex output for a unit sinusoid at \(f\)), the output has \(S_{\rm out}(f)=|H(f)|^2S_q(f)\). Every "transfer" on this page is such an \(H\).</p>
+        <p><b>3. Phase and frequency.</b> Frequency is the rate of change of phase divided by \(2\pi\): \(\delta f_0=\dot\varphi/2\pi\). Differentiating multiplies each Fourier component by \(2\pi i f\), so \(S_{f_0}(f)=f^2S_\varphi(f)\). White phase noise is frequency noise rising as \(f^2\); white frequency noise is phase noise falling as \(1/f^2\).</p>
+        <p><b>4. Adding contributions.</b> Independent sources add their PSDs. Contributions that come from one source through several paths \(H_1,H_2,\dots\) add their amplitudes first, with signs and phases: \(S=|H_1+H_2+\dots|^2S_{\rm source}\). They can reinforce or cancel.</p>
+        <p><b>5. Sampled data.</b> A sequence sampled \(f_s\) times per second has a spectrum only up to the Nyquist frequency \(f_s/2\). If the samples are independent with variance \(\sigma^2\), their PSD is flat at \(S=2\sigma^2/f_s\): the variance spread evenly over \(0\dots f_s/2\).</p>
+        <p><b>6. Estimating a PSD.</b> The periodogram of a record of length \(T_{\rm rec}\) estimates \(S_q\) at frequencies spaced \(1/T_{\rm rec}\). For Gaussian noise each estimate scatters around the true value as the true value times an exponential random variable of mean 1. Half the time it falls below 0.69 of the true value (the median of that variable is \(\ln2\)). Taking the average or the median of neighbouring estimates tames this (step 10).</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Index of all symbols <span class="tag">reference</span></summary>
+      <div class="body">
+        <p>Every symbol on this page, where it is first defined.</p>
+        <div class="tblwrap"><table class="symtab" id="sym-index"></table></div>
+      </div>
+    </details>
+
+    <!-- 1 -->
     <h2>1. What one reading measures</h2>
-    <p>A reciprocal counter counts \(N\) rising edges and times them. With the oscillator phase \(\Phi(t)=2\pi f_0t+\varphi(t)\) and a timing error \(e\) on each edge,</p>
-    <div class="eq">\[ y_k=\frac{N_k}{t_k^{\rm stop}-t_k^{\rm start}}\approx f_0+\frac{1}{\tau}\int_{t_k}^{t_k+\tau}\delta\nu(t)\,dt-\frac{f_0}{\tau}\big(e_k^{\rm stop}-e_k^{\rm start}\big),\qquad \delta\nu=\frac{\dot\varphi}{2\pi}. \]</div>
-    <p>The first term is a boxcar average of the instantaneous frequency, so it multiplies the spectrum by \(\mathrm{sinc}^2(\pi f\tau)\). Sampling at \(f_s\) folds everything above \(f_s/2\) back into the band:</p>
-    <div class="eq">\[ S_y(f)=\sum_{n\ge0}\Big[S_\nu(nf_s+f)\,\mathrm{sinc}^2\!\big(\pi(nf_s+f)\tau\big)+S_\nu(nf_s-f)\,\mathrm{sinc}^2\!\big(\pi(nf_s-f)\tau\big)\Big]+S_{\rm read}(f), \]</div>
-    <p>where the \(n=0\) bracket keeps only its first term.</p>
-    <p>With independent start and stop edges of rms jitter \(\sigma_e\), the timing term is white:</p>
+    <p>A reciprocal counter counts \(N_k\) whole periods of the oscillation and times the first and last of the edges that bound them. Write the oscillation's total phase as \(\Phi(t)=2\pi f_0t+\varphi(t)\), so that its instantaneous frequency is \(f_0+\delta f_0(t)\) with \(\delta f_0=\dot\varphi/2\pi\). If each edge is timed with an error \(e\), reading \(k\) is</p>
+    <div class="eq">\[ y_k=\frac{N_k}{t_k^{\rm stop}-t_k^{\rm start}}\approx f_0+\frac{1}{\tau}\int_{t_k}^{t_k+\tau}\delta f_0(t)\,dt-\frac{f_0}{\tau}\big(e_k^{\rm stop}-e_k^{\rm start}\big). \]</div>
+    <p>The first term is a running (boxcar) average of the instantaneous frequency over the gate \(\tau\). Averaging is a filter (fact 2): it multiplies the spectrum by \(\mathrm{sinc}^2(\pi f\tau)\), where \(\mathrm{sinc}\,u=\sin u/u\). Taking readings \(f_s\) times per second then folds everything above \(f_s/2\) back into the band (aliasing):</p>
+    <div class="eq">\[ S_y(f)=\sum_{n\ge0}\Big[S_{f_0}(nf_s+f)\,\mathrm{sinc}^2\!\big(\pi(nf_s+f)\tau\big)+S_{f_0}(nf_s-f)\,\mathrm{sinc}^2\!\big(\pi(nf_s-f)\tau\big)\Big]+S_{\rm read}(f),\qquad 0\le f\le\tfrac{f_s}{2}, \]</div>
+    <p>where the \(n=0\) bracket keeps only its first term. If the start and stop edges have independent errors of rms \(\sigma_e\), the timing term scatters each reading by \(\sigma_y\), independently from one reading to the next, so it is white (fact 5):</p>
     <div class="eq">\[ \sigma_y=\sqrt2\,\frac{f_0\,\sigma_e}{\tau},\qquad S_{\rm read}=\frac{2\sigma_y^2}{f_s}. \]</div>
-    <p>For the on-board TDC7200, \(\tau=1/f_0\) (one period per reading), so \(\sigma_y=\sqrt2 f_0^2\sigma_e\), about 10 Hz per reading for 34 ns of jitter. If every edge is time-stamped without gaps, consecutive periods share an edge, the errors difference, and the timing term falls to</p>
+    <p>For the on-board TDC7200, \(\tau=1/f_0\) (one period per reading), so \(\sigma_y=\sqrt2 f_0^2\sigma_e\), about 10 Hz per reading for 34 ns of jitter. If every edge is time-stamped without gaps, consecutive periods share an edge, their errors are differenced, and the timing term falls to</p>
     <div class="eq">\[ S_{\rm read}(f)=f_0^4\,\frac{2\sigma_e^2}{f_s}\,4\sin^2\!\frac{\pi f}{f_s},\qquad f_s=f_0. \]</div>
-    <p><b>Reading rate of this file.</b> The 50 Hz line sits at 0.260864 cycles per reading, so \(f_s=50/0.260864=191.67\) Hz. The gate is taken as \(\tau=5\) ms.</p>
+    <p><b>Reading rate of this file.</b> The 50 Hz mains line appears at 0.260864 cycles per reading, so \(f_s=50/0.260864=191.67\) readings per second. The gate is taken as \(\tau=5\) ms, which fits inside the 5.22 ms between readings.</p>
+    <dl class="sym" data-step="1">
+      <dt>\(f\)</dt><dd>Fourier frequency at which a spectrum is evaluated (Hz).</dd>
+      <dt>\(f_0\)</dt><dd>Mean frequency of the Mx oscillation, 14 574.8 Hz.</dd>
+      <dt>\(\Phi(t)\)</dt><dd>Total phase of the oscillation (rad).</dd>
+      <dt>\(\varphi(t)\)</dt><dd>Random part of that phase, the phase noise (rad).</dd>
+      <dt>\(\delta f_0(t)\)</dt><dd>Instantaneous frequency minus \(f_0\), equal to \(\dot\varphi/2\pi\) (Hz).</dd>
+      <dt>\(S_{f_0}(f)\)</dt><dd>PSD of \(\delta f_0\) (Hz²/Hz): the noise of the oscillation itself, before the counter. Steps 2–9 compute it.</dd>
+      <dt>\(k\)</dt><dd>Index of the reading.</dd>
+      <dt>\(y_k\)</dt><dd>The \(k\)-th reading (Hz).</dd>
+      <dt>\(S_y(f)\)</dt><dd>PSD of the sequence of readings (Hz²/Hz): what the measured spectrum shows.</dd>
+      <dt>\(N_k\)</dt><dd>Number of whole periods counted in reading \(k\), about 73.</dd>
+      <dt>\(t_k^{\rm start},\ t_k^{\rm stop}\)</dt><dd>Times of the first and last counted edges (s). \(t_k\) is the start of the gate.</dd>
+      <dt>\(\tau\)</dt><dd>Gate time, \(t_k^{\rm stop}-t_k^{\rm start}\approx N_k/f_0\): 5 ms for the bench counter, one period (69 µs) for the TDC.</dd>
+      <dt>\(e_k^{\rm start},\ e_k^{\rm stop}\)</dt><dd>Timing errors of those two edges (s).</dd>
+      <dt>\(\sigma_e\)</dt><dd>Rms timing error of one edge, the edge jitter (s). Step 7 computes it.</dd>
+      <dt>\(\mathrm{sinc}\,u\)</dt><dd>\(\sin u/u\), with \(\mathrm{sinc}\,0=1\).</dd>
+      <dt>\(f_s\)</dt><dd>Reading rate (readings per second). \(f_s/2\) is the highest frequency the readings can show.</dd>
+      <dt>\(n\)</dt><dd>Alias order: how many multiples of \(f_s\) a fluctuation sits from where it appears.</dd>
+      <dt>\(\sigma_y\)</dt><dd>Rms scatter of one reading from timing errors alone (Hz).</dd>
+      <dt>\(S_{\rm read}(f)\)</dt><dd>PSD of that scatter (Hz²/Hz).</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>Why the gate multiplies the spectrum by sinc² <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>The number of edges between two times counts how often the phase passed a multiple of \(2\pi\), so, up to the edge errors,</p>
+        <div class="eq">\[ N_k=\frac{\Phi(t_k+\tau)-\Phi(t_k)}{2\pi}=f_0\tau+\frac{\varphi(t_k+\tau)-\varphi(t_k)}{2\pi}=f_0\tau+\int_{t_k}^{t_k+\tau}\delta f_0(t)\,dt . \]</div>
+        <p>Dividing by \(\tau\) gives the first two terms of \(y_k\): the reading is the mean of the instantaneous frequency over the gate. A mean over a window of length \(\tau\) is a convolution with a rectangle of height \(1/\tau\), whose frequency response is</p>
+        <div class="eq">\[ H_{\rm gate}(f)=\frac1\tau\int_0^\tau e^{-2\pi i f t}\,dt=e^{-i\pi f\tau}\,\frac{\sin\pi f\tau}{\pi f\tau},\qquad |H_{\rm gate}(f)|^2=\mathrm{sinc}^2(\pi f\tau). \]</div>
+        <p>Fluctuations much slower than the gate (\(f\ll1/\tau\)) pass unchanged. Faster ones are averaged away: the response falls as \(1/(\pi f\tau)^2\), with exact zeros at \(f=1/\tau,2/\tau,\dots\), where a whole number of cycles fits in the gate and averages to nothing. For \(\tau=5\) ms the first zero is at 200 Hz. Inside the band of the readings the gate passes 81 % of the power at 50 Hz and 44 % at 96 Hz.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Aliasing: why sampling folds the spectrum <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>The readings exist only at the sample times \(t=j/f_s\). There, a sinusoid at \(nf_s\pm f\) takes exactly the same values as one at \(f\):</p>
+        <div class="eq">\[ \cos\!\Big(2\pi(nf_s\pm f)\frac{j}{f_s}+\phi\Big)=\cos\!\Big(2\pi nj\pm2\pi f\frac{j}{f_s}+\phi\Big)=\cos\!\Big(2\pi f\frac{j}{f_s}\pm\phi\Big). \]</div>
+        <p>The readings cannot tell these frequencies apart, so the power at all of them appears at the same \(f\) between 0 and \(f_s/2\). Different frequencies of a stationary noise are uncorrelated, so their powers add (fact 4), each weighted by the gate's \(\mathrm{sinc}^2\) at its own true frequency. That is the sum in \(S_y\). For \(n=0\) the second term would sit at the negative frequency \(-f\), which the one-sided \(S_{f_0}(f)\) already contains, so it is dropped.</p>
+        <p>Example: a fluctuation at 300 Hz appears at \(2f_s-300=83.3\) Hz, with \(\mathrm{sinc}^2(1.5\pi)=4.5\,\%\) of its power. Because \(\mathrm{sinc}^2\) falls only as \(1/f^2\), the model carries the sum up to about \(20/\tau=4\) kHz, where the remaining weight is below 0.03 %.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>From edge timing errors to hertz <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>The reading is \(y=N/T_g\) with \(T_g=t^{\rm stop}-t^{\rm start}\approx\tau\). An error \(\delta T_g=e^{\rm stop}-e^{\rm start}\) in the measured interval changes it by</p>
+        <div class="eq">\[ \delta y=-\frac{N}{T_g^2}\,\delta T_g=-\frac{f_0}{\tau}\,\big(e^{\rm stop}-e^{\rm start}\big),\qquad \langle\delta y^2\rangle=\frac{f_0^2}{\tau^2}\big(\sigma_e^2+\sigma_e^2\big)\quad\Rightarrow\quad \sigma_y=\sqrt2\,\frac{f_0\sigma_e}{\tau}. \]</div>
+        <p>Each reading uses its own pair of edges, so the errors of different readings are independent, and fact 5 gives \(S_{\rm read}=2\sigma_y^2/f_s\). For the bench counter (\(\tau=5\) ms, \(\sigma_e=34\) ns) this is \(\sigma_y=0.14\) Hz. The TDC timing a single period (\(\tau=69\ \mu\)s) gives 10 Hz, 73 times more, because the same edge error is divided by a 73 times shorter interval.</p>
+        <p><b>Without gaps</b>, period \(k\) runs from edge \(k\) to edge \(k+1\), so \(\delta y_k\propto-(e_{k+1}-e_k)\). A first difference has the response \(H(f)=1-e^{-2\pi i f/f_s}\), with \(|H|^2=4\sin^2(\pi f/f_s)\), and with \(\tau=1/f_0\) the prefactor \((f_0/\tau)^2\) becomes \(f_0^4\). The errors no longer pile up: when \(M\) consecutive periods are averaged, the inner edges cancel and only the two outer ones remain, so the timing error of the average falls as \(1/M\) rather than \(1/\sqrt M\).</p>
+      </div>
+    </details>
+
+    <!-- 2 -->
     <h2>2. Where the loop oscillates</h2>
-    <p>Near resonance the transverse spin response is \(\chi(f)\propto[\Gamma_2+i(f-f_L)]^{-1}\). The loop closes where the atoms supply the phase the electronics miss by \(\varepsilon\):</p>
-    <div class="eq">\[ \arctan\frac{f_0-f_L}{\Gamma_2}=\varepsilon\quad\Longrightarrow\quad f_0=f_L+f_{LS}+\Gamma_2\tan\varepsilon . \]</div>
+    <p>The precessing spins respond to a drive at frequency \(f\) like a damped resonator. Its centre is the Larmor frequency \(f_L\), moved by the light shift \(f_{LS}\):</p>
+    <div class="eq">\[ \chi(f)\propto\frac{1}{\Gamma_2+i\,(f-f_L-f_{LS})}:\qquad |\chi|^2\ \text{is a Lorentzian of half-width }\Gamma_2,\qquad \arg\chi=-\arctan\frac{f-f_L-f_{LS}}{\Gamma_2}. \]</div>
+    <p>The loop oscillates at the frequency where the phase shifts around it add up to zero. If the electronics' phase misses the ideal value by \(\varepsilon\), the atoms must supply \(\varepsilon\), which they do only off line centre:</p>
+    <div class="eq">\[ \arctan\frac{f_0-f_L-f_{LS}}{\Gamma_2}=\varepsilon\quad\Longrightarrow\quad f_0=f_L+f_{LS}+\Gamma_2\tan\varepsilon . \]</div>
     <p>Linearised, any change of field, light shift, linewidth or loop phase moves the reading:</p>
     <div class="eq">\[ \delta f_0=\delta f_L+\delta f_{LS}+\tan\varepsilon\,\delta\Gamma_2+\Gamma_{\rm eff}\,\delta\varepsilon,\qquad \Gamma_{\rm eff}=\frac{\Gamma_2}{\cos^2\varepsilon}. \]</div>
-    <p>The field and light-shift terms act on the precession directly. The linewidth and loop-phase terms act through the loop, which settles with \(H_{\rm loop}(f)=1/(1+if/\Gamma_{\rm eff})\). The amplitude grows while \(g\cos\varepsilon>\Gamma_2\) (loop gain \(g\)); the amplifier's limiting then holds it there.</p>
+    <p>The field and light-shift terms move the line itself, and the oscillation follows at once. The linewidth and loop-phase terms act through the loop's balance, which the model lets settle with a first-order response of corner \(\Gamma_{\rm eff}\):</p>
+    <div class="eq">\[ H_{\rm loop}(f)=\frac{1}{1+i f/\Gamma_{\rm eff}}. \]</div>
+    <p>The precession grows while the in-phase part of the feedback, \(g\cos\varepsilon\), exceeds the relaxation rate \(\Gamma_2\). The amplifier's limiting then holds the amplitude where the two balance. With the defaults (\(\Gamma_2=150\) Hz, \(\varepsilon=20^\circ\)), the oscillation sits \(\Gamma_2\tan\varepsilon=55\) Hz off line centre, and \(\Gamma_{\rm eff}=170\) Hz.</p>
+    <dl class="sym" data-step="2">
+      <dt>\(\chi(f)\)</dt><dd>Complex response of the precessing (transverse) spin to a drive at \(f\). Its magnitude is the gain, its argument the phase shift.</dd>
+      <dt>\(f_L\)</dt><dd>Larmor frequency, \(\gamma|\mathbf B|\) (step 8).</dd>
+      <dt>\(f_{LS}\)</dt><dd>Light shift: the shift of the spin resonance caused by the laser light (step 5).</dd>
+      <dt>\(\Gamma_2\)</dt><dd>Transverse relaxation rate, written as the resonance's half-width (Hz). \(\Gamma_2=\Gamma_0+\Gamma_P\) (step 5).</dd>
+      <dt>\(\varepsilon\)</dt><dd>Loop phase error: how far the phase shift of the electronics around the loop (photodiode, filters, amplifier, coil) is from the value that would put the oscillation on line centre. 20° assumed.</dd>
+      <dt>\(\delta f_L,\ \delta f_{LS},\ \delta\Gamma_2,\ \delta\varepsilon\)</dt><dd>Small changes of these quantities.</dd>
+      <dt>\(\Gamma_{\rm eff}\)</dt><dd>Effective half-width: the frequency change per radian of phase disturbance (Hz/rad). It is also the Leeson corner of step 3.</dd>
+      <dt>\(H_{\rm loop}(f)\)</dt><dd>How the oscillation frequency follows a change of \(\Gamma_2\) or \(\varepsilon\) that fluctuates at \(f\).</dd>
+      <dt>\(g\)</dt><dd>Strength of the feedback, expressed as a rate (Hz): how fast the fed-back drive would rebuild the precession if it were exactly in phase.</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>The oscillation condition, from the Bloch equations <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Write the transverse magnetisation as one complex number, \(M_\perp=M_x+iM_y\). Near resonance the Bloch equations reduce to a damped rotation at the line centre \(f_c=f_L+f_{LS}\), driven by the transverse field \(b(t)\). The constant \(\kappa\) absorbs the spin physics:</p>
+        <div class="eq">\[ \frac{dM_\perp}{dt}=2\pi\,(if_c-\Gamma_2)\,M_\perp+\kappa\,b(t). \]</div>
+        <p><b>Open loop.</b> Drive at a single frequency, \(b=b_0e^{2\pi i ft}\). The steady state \(M_\perp=\hat M e^{2\pi i ft}\) gives \(2\pi i f\hat M=2\pi(if_c-\Gamma_2)\hat M+\kappa b_0\), so</p>
+        <div class="eq">\[ \hat M=\frac{\kappa b_0}{2\pi\,[\Gamma_2+i(f-f_c)]}, \]</div>
+        <p>the Lorentzian \(\chi\) above. On line centre the response is in phase with the drive. Detuned by \(\Gamma_2\), it lags by 45° and its magnitude has dropped by \(\sqrt2\).</p>
+        <p><b>Closed loop.</b> In the self-oscillating magnetometer the drive is the spins' own signal, detected, amplified and shifted in phase by the electronics: \(\kappa b=2\pi g\,e^{i\varepsilon}M_\perp\). Then</p>
+        <div class="eq">\[ \frac{dM_\perp}{dt}=2\pi\,\big[\,i\,(f_c+g\sin\varepsilon)-(\Gamma_2-g\cos\varepsilon)\,\big]\,M_\perp . \]</div>
+        <p>This is a rotation at \(f_c+g\sin\varepsilon\) whose amplitude grows at the rate \(2\pi(g\cos\varepsilon-\Gamma_2)\). Above threshold, \(g\cos\varepsilon>\Gamma_2\), the precession grows until the amplifier saturates, which lowers the effective \(g\) until \(g\cos\varepsilon=\Gamma_2\). In that steady state</p>
+        <div class="eq">\[ f_0=f_c+g\sin\varepsilon=f_L+f_{LS}+\Gamma_2\tan\varepsilon, \]</div>
+        <p>the result above. It is the same as the phase condition \(\arctan[(f_0-f_c)/\Gamma_2]=\varepsilon\): driven \(\Gamma_2\tan\varepsilon\) off resonance, the spins lag by exactly the phase \(\varepsilon\) that the electronics add.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Linearising, and what Γ<sub>eff</sub> means <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Perturb the steady state. The line centre can move (\(\delta f_c=\delta f_L+\delta f_{LS}\)), the relaxation rate can change (\(\delta\Gamma_2\)), and so can the electronics' phase (\(\delta\varepsilon\)). The frequency is \(f_0=f_c+g\sin\varepsilon\), and the amplitude control keeps \(g\cos\varepsilon=\Gamma_2\), so \(g\) changes too:</p>
+        <div class="eq">\[ \cos\varepsilon\,\delta g-g\sin\varepsilon\,\delta\varepsilon=\delta\Gamma_2\quad\Rightarrow\quad\delta g=\frac{\delta\Gamma_2+g\sin\varepsilon\,\delta\varepsilon}{\cos\varepsilon}, \]</div>
+        <div class="eq">\[ \delta f_0=\delta f_c+\sin\varepsilon\,\delta g+g\cos\varepsilon\,\delta\varepsilon=\delta f_c+\tan\varepsilon\,\delta\Gamma_2+\frac{g}{\cos\varepsilon}\big(\sin^2\varepsilon+\cos^2\varepsilon\big)\,\delta\varepsilon=\delta f_c+\tan\varepsilon\,\delta\Gamma_2+\frac{\Gamma_2}{\cos^2\varepsilon}\,\delta\varepsilon . \]</div>
+        <p>The last step uses \(g=\Gamma_2/\cos\varepsilon\).</p>
+        <p><b>A second meaning.</b> The phase the spins add, \(\arctan[(f-f_c)/\Gamma_2]\), changes with frequency at the rate \(\Gamma_2/[\Gamma_2^2+(f-f_c)^2]=\cos^2\varepsilon/\Gamma_2\) rad per Hz at the operating point. To cancel a phase disturbance \(\delta\varepsilon\), the frequency must move by \(\delta\varepsilon\) divided by that slope, which is \(\Gamma_{\rm eff}\,\delta\varepsilon\). Working off line centre flattens the slope, and so magnifies the response to phase noise by \(1/\cos^2\varepsilon\): 13 % at 20°.</p>
+        <p><b>Timing.</b> In the equation of motion, \(f_c\) enters the rotation rate directly, so a change of field or light shift appears in the frequency at once. A change of \(\Gamma_2\) appears only after the amplitude control has restored \(g\cos\varepsilon=\Gamma_2\), and of a change of \(\varepsilon\) only the part \(\Gamma_2\,\delta\varepsilon\) is immediate. The model approximates this settling by the first-order \(H_{\rm loop}\) with corner \(\Gamma_{\rm eff}\). The true corner depends on how the amplitude limiting acts, but in the band of the readings (below 96 Hz) \(|H_{\rm loop}|^2\) stays above 0.76, so the choice matters little.</p>
+      </div>
+    </details>
+
+    <!-- 3 -->
     <h2>3. Noise added inside the loop (Leeson)</h2>
-    <p>Noise added at the photodiode with one-sided density \(N_0\), relative to a signal of peak amplitude \(A\), gives white phase noise \(S_{\varphi,\rm add}=2N_0/A^2\). Inside the resonator bandwidth the loop integrates it:</p>
-    <div class="eq">\[ S_\varphi(f)=S_{\varphi,\rm add}\Big(1+\frac{\Gamma_{\rm eff}^2}{f^2}\Big)\quad\Longrightarrow\quad S_\nu(f)=S_{\varphi,\rm add}\big(\Gamma_{\rm eff}^2+f^2\big). \]</div>
-    <p>The \(\Gamma_{\rm eff}^2\) term is a white frequency floor. Written in field units it is the familiar Mx limit, \(\delta B=\Gamma_{\rm eff}\sqrt2\,r/(\gamma m)\). The \(f^2\) term is white phase noise; it shows up as edge jitter (step 7). In relative units, with modulation depth \(m=A/\text{DC}\),</p>
-    <div class="eq">\[ \frac{N_0}{A^2}=\frac{r^2}{m^2},\qquad r^2=\Big(\frac{\partial\ln A}{\partial I}\Big)^2\delta I^2(f_0)+{\rm RIN}^2+\Big(\frac{\partial\ln T}{\partial\nu}\Big)^2\frac{\Delta\nu_L}{\pi}+\frac{2e}{I_{pd}}+\frac{4kT/R_f}{I_{pd}^2}. \]</div>
+    <p>The photodiode signal is \(V_{pd}(t)=\bar V_{pd}\,[1+m\cos\Phi(t)]\): a DC level plus an oscillation of peak amplitude \(A=m\bar V_{pd}\). Noise added to it near \(f_0\), with one-sided density \(N_0\), adds random phase to the oscillation, with a white density</p>
+    <div class="eq">\[ S_{\varphi,\rm add}=\frac{2N_0}{A^2}. \]</div>
+    <p>The loop turns a slow phase error into a frequency error, \(\delta f_0=\Gamma_{\rm eff}\,\delta\varepsilon\) (step 2), while phase errors faster than \(\Gamma_{\rm eff}\) pass straight to the output. Together this is Leeson's model:</p>
+    <div class="eq">\[ S_\varphi(f)=S_{\varphi,\rm add}\Big(1+\frac{\Gamma_{\rm eff}^2}{f^2}\Big)\quad\Longleftrightarrow\quad S_{f_0}(f)=S_{\varphi,\rm add}\big(\Gamma_{\rm eff}^2+f^2\big). \]</div>
+    <p>The \(\Gamma_{\rm eff}^2\) term is a white frequency floor. Divided by the gyromagnetic ratio it is the familiar Mx sensitivity limit, \(\delta B=\sqrt2\,\Gamma_{\rm eff}\,r/(\gamma m)\). The \(f^2\) term is white phase noise, which reaches the readings as edge jitter (step 7). Measuring the added noise relative to the DC level, \(r=\sqrt{N_0}/\bar V_{pd}\), gives \(N_0/A^2=r^2/m^2\), and five independent sources make up \(r\):</p>
+    <div class="eq">\[ r^2=\Big(\frac{\partial\ln P_T}{\partial I}\Big)^2\delta I^2(f_0)+{\rm RIN}^2+\Big(\frac{\partial\ln\mathcal T}{\partial\nu}\Big)^2\frac{\Delta\nu_L}{\pi}+\frac{2q}{I_{pd}}+\frac{4k_BT_R/R_f}{I_{pd}^2}. \]</div>
+    <p>With the defaults, laser current noise dominates \(r\) at \(f_0\): \(1.0\times10^{-6}\)/√Hz, against \(1.2\times10^{-7}\)/√Hz of shot noise. The resulting floor is 0.7 mHz/√Hz, or 0.10 pT/√Hz, far below the measured readings.</p>
+    <dl class="sym" data-step="3">
+      <dt>\(V_{pd}(t),\ \bar V_{pd}\)</dt><dd>Photodiode (transimpedance amplifier) output voltage, and its DC level (V).</dd>
+      <dt>\(m\)</dt><dd>Modulation depth, \(A/\bar V_{pd}\): 0.35, fitted to the high-frequency floor.</dd>
+      <dt>\(A\)</dt><dd>Peak amplitude of the signal at \(f_0\) (V).</dd>
+      <dt>\(N_0\)</dt><dd>One-sided PSD of the noise voltage added near \(f_0\) (V²/Hz).</dd>
+      <dt>\(S_{\varphi,\rm add}\)</dt><dd>PSD of the phase noise that \(N_0\) adds (rad²/Hz).</dd>
+      <dt>\(S_\varphi(f)\)</dt><dd>PSD of the oscillation's phase \(\varphi\) (rad²/Hz).</dd>
+      <dt>\(\delta B\)</dt><dd>Field-equivalent ASD of the white floor (T/√Hz).</dd>
+      <dt>\(\gamma\)</dt><dd>Gyromagnetic ratio, 6.9958 Hz/nT (step 8).</dd>
+      <dt>\(r\)</dt><dd>Relative noise density of the photodiode signal near \(f_0\) (1/√Hz).</dd>
+      <dt>\(P_T\)</dt><dd>Optical power transmitted through the cell onto the photodiode (W). The signal amplitude is proportional to it, so \(\partial\ln A/\partial I=\partial\ln P_T/\partial I\) (step 5).</dd>
+      <dt>\(I,\ \delta I(f)\)</dt><dd>Laser current (A), and the ASD of its noise (A/√Hz), from step 4.</dd>
+      <dt>\({\rm RIN}\)</dt><dd>Intrinsic relative intensity noise of the laser at fixed current (ASD, 1/√Hz): \(10^{-7}\), −140 dB/Hz, assumed.</dd>
+      <dt>\(\mathcal T(\nu)\)</dt><dd>Transmission of the cell at laser frequency \(\nu\) (step 5).</dd>
+      <dt>\(\Delta\nu_L\)</dt><dd>Intrinsic linewidth of the laser (full width), 50 MHz assumed.</dd>
+      <dt>\(q\)</dt><dd>Elementary charge.</dd>
+      <dt>\(I_{pd}\)</dt><dd>DC photocurrent: 0.55 A/W × 40 µW = 22 µA.</dd>
+      <dt>\(k_B,\ T_R\)</dt><dd>Boltzmann's constant, and the resistor's temperature (300 K).</dd>
+      <dt>\(R_f\)</dt><dd>Feedback resistor of the transimpedance amplifier, 100 kΩ.</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>Why added noise becomes phase noise of 2N<sub>0</sub>/A² <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Write the signal plus noise as \(v(t)=A\cos\Phi+n(t)\). Noise near \(f_0\) can always be split into a part in phase with the signal and a part in quadrature, both varying slowly:</p>
+        <div class="eq">\[ n(t)=n_c(t)\cos\Phi-n_s(t)\sin\Phi . \]</div>
+        <p>For noise of one-sided density \(N_0\) around \(f_0\), the two quadratures are independent, and each has one-sided density \(2N_0\): a slow fluctuation of \(n_c\) at \(f\) collects the noise of both sidebands, \(f_0-f\) and \(f_0+f\). (Check: a band of width \(B\) around \(f_0\) maps onto \(0\dots B/2\) for each quadrature, so \(\langle n_c^2\rangle=\langle n_s^2\rangle=2N_0\cdot B/2=N_0B\), and \(\langle n^2\rangle=\tfrac12\langle n_c^2\rangle+\tfrac12\langle n_s^2\rangle=N_0B\), as it must be.) For small noise,</p>
+        <div class="eq">\[ v\approx(A+n_c)\cos\!\Big(\Phi+\frac{n_s}{A}\Big). \]</div>
+        <p>The in-phase part changes the amplitude, \(\delta\ln A=n_c/A\); the quadrature part changes the phase, \(\delta\varphi=n_s/A\). Hence \(S_{\varphi,\rm add}=2N_0/A^2\), and the same for the relative amplitude: added noise splits evenly between phase and amplitude noise.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Leeson's model <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>An oscillator is an amplifier whose output returns to its input through a resonator, here the spins. Suppose the electronics add a small random phase \(\psi(t)\) to the signal going round. Consider two limits.</p>
+        <p><b>Slow \(\psi\)</b> (\(f\ll\Gamma_{\rm eff}\)). The loop stays in balance by moving its frequency until the spins supply \(-\psi\). By step 2 that takes \(\delta f_0=\Gamma_{\rm eff}\,\psi\), so \(S_{f_0}=\Gamma_{\rm eff}^2S_\psi\). White phase noise in the loop becomes white frequency noise of the oscillator, and the oscillator's phase wanders without bound, as a random walk.</p>
+        <p><b>Fast \(\psi\)</b> (\(f\gg\Gamma_{\rm eff}\)). The spins cannot follow, so the balance does not change, and \(\psi\) simply rides on the signal as phase: \(S_\varphi=S_\psi\), that is, \(S_{f_0}=f^2S_\psi\) (fact 3).</p>
+        <p>The first-order resonator joins the two limits smoothly, \(S_\varphi=S_\psi\,(1+\Gamma_{\rm eff}^2/f^2)\). This is Leeson's formula, with \(\Gamma_{\rm eff}\) in the place of the familiar \(f_0/2Q_L\) of an electronic oscillator; both are the inverse of the resonator's phase slope, in hertz per radian.</p>
+        <p><b>In field units.</b> With \(S_\psi=S_{\varphi,\rm add}=2r^2/m^2\), the floor is \(\sqrt{S_{f_0}}=\sqrt2\,\Gamma_{\rm eff}\,r/m\) in Hz/√Hz, and dividing by \(\gamma\) gives the field. With the defaults: \(\sqrt2\times170\times1.04\times10^{-6}/0.35=7.1\times10^{-4}\) Hz/√Hz, or 0.10 pT/√Hz.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>The five terms of r² <span class="tag">background</span></summary>
+      <div class="body">
+        <ul>
+          <li><b>Laser current noise.</b> A current fluctuation changes the transmitted power by \(\delta\ln P_T=(\partial\ln P_T/\partial I)\,\delta I\): through the laser's own power and, off line centre, through the cell's transmission (step 5). Only the current noise near \(f_0\) matters here, so the model averages \(\delta I^2\) over \(f_0\pm15\,\%\). For the comparator (step 7), which sees 40–160 kHz, it uses the current noise near 81 kHz instead.</li>
+          <li><b>Intrinsic RIN</b>: the laser's own intensity noise at fixed current.</li>
+          <li><b>Laser frequency noise turned into intensity noise.</b> A laser whose line is a Lorentzian of full width \(\Delta\nu_L\) has white frequency noise of one-sided density \(\Delta\nu_L/\pi\) (Hz²/Hz). The cell turns it into intensity noise through its slope \(\partial\ln\mathcal T/\partial\nu\), which is zero at line centre.</li>
+          <li><b>Shot noise.</b> A photocurrent \(I_{pd}\) carries current noise of density \(2qI_{pd}\) (A²/Hz); relative to \(I_{pd}^2\) it is \(2q/I_{pd}\).</li>
+          <li><b>Amplifier noise</b>, here the feedback resistor's thermal (Johnson) current noise, \(4k_BT_R/R_f\), relative to \(I_{pd}^2\).</li>
+        </ul>
+        <p>The sources are independent, so their relative PSDs add (fact 4).</p>
+      </div>
+    </details>
+
+    <!-- 4 -->
     <h2>4. From the driver measurement to the laser</h2>
-    <p>The measured quantity is a voltage spectrum \(\delta V(f)\) with \(V_{DC}=1.761\) V. Two readings of it are possible:</p>
-    <div class="eq">\[ \delta I=\frac{I_0}{V_{DC}}\,\delta V\ \ \text{(voltage proportional to current)},\qquad \delta I=\frac{\delta V}{r_d}\ \ \text{(voltage across the VCSEL)} . \]</div>
-    <p>\(V_{DC}\) equals both the VCSEL forward voltage and \(I_0\) times a 1.3 kΩ load, so the data cannot decide. The anode reading gives 11× more current noise, and at 40–160 kHz that much light noise would scatter the counter readings by 1.3 Hz at \(m=0.35\), and still 0.45 Hz at \(m=1\), against the 0.19 Hz measured. The model defaults to the first reading. The datasheet curves (85 °C), digitised at \(I_0=1.36\) mA (firmware set point 29 696 of 32 767 = 1.5 mA), give the amplitude and wavelength responses:</p>
-    <div class="eq">\[ \frac{\delta P}{P}=\frac{\eta}{P_0}\,\delta I,\qquad \eta=\frac{dP}{dI}=0.243\ {\rm W/A},\quad P_0=139\ \mu{\rm W},\quad r_d=141\ \Omega, \]</div>
-    <div class="eq">\[ \frac{d\nu}{dI}=-\frac{c}{\lambda^2}\,{\rm TC}_\lambda\,R_{th}\,\big(V_0+I_0r_d-\eta\big)=-\frac{c}{\lambda^2}\cdot0.055\,\tfrac{\rm nm}{\rm K}\cdot3\,\tfrac{\rm K}{\rm mW}\cdot1.71\,\tfrac{\rm mW}{\rm mA}\approx-134\ {\rm GHz/mA}. \]</div>
-    <p>The bracket is the dissipated power per unit current, which heats the cavity; \(R_{th}\) is the only assumed number here.</p>
+    <p>The laser-driver noise was measured as a voltage spectrum \(\delta V(f)\) at a node whose DC level is \(V_{DC}=1.761\) V. It can be read in two ways:</p>
+    <div class="eq">\[ \delta I=\frac{I_0}{V_{DC}}\,\delta V\ \ \text{(voltage proportional to current: "sense")},\qquad \delta I=\frac{\delta V}{r_d}\ \ \text{(voltage across the VCSEL: "anode")} . \]</div>
+    <p>\(V_{DC}\) is close both to the VCSEL's forward voltage and to \(I_0\) times a 1.3 kΩ load, so the measurement alone cannot decide. The anode reading gives 9× more current noise (\(V_{DC}/I_0r_d=9.2\)). At 40–160 kHz that much light noise would scatter the counter readings by 1.3 Hz at \(m=0.35\), and still by 0.45 Hz at \(m=1\), against the 0.19 Hz measured. The model therefore defaults to the sense reading. The datasheet curves (85 °C), digitised at \(I_0=1.36\) mA (firmware set point 29 696, where 32 767 is 1.5 mA), give the laser's amplitude and wavelength responses:</p>
+    <div class="eq">\[ \frac{\delta P}{P}=\frac{\eta}{P_0}\,\delta I,\qquad \eta=\frac{dP}{dI}=0.243\ {\rm W/A},\quad P_0=139\ \mu{\rm W},\quad r_d=\frac{dV}{dI}=141\ \Omega, \]</div>
+    <div class="eq">\[ \frac{d\nu}{dI}=-\frac{c}{\lambda^2}\,{\rm TC}_\lambda\,R_{th}\,\big(V_{DC}+I_0r_d-\eta\big)=-\frac{c}{\lambda^2}\cdot0.055\,\tfrac{\rm nm}{\rm K}\cdot3\,\tfrac{\rm K}{\rm mW}\cdot1.71\,\tfrac{\rm mW}{\rm mA}\approx-134\ {\rm GHz/mA}=-134\ {\rm MHz}/\mu{\rm A}. \]</div>
+    <p>The bracket is the extra power dissipated per unit of extra current, which heats the cavity. \(R_{th}\) is the only assumed number here.</p>
+    <dl class="sym" data-step="4">
+      <dt>\(\delta V(f)\)</dt><dd>Measured voltage noise (ASD, V/√Hz), MFLI scope FFT, 19 November.</dd>
+      <dt>\(V_{DC}\)</dt><dd>DC level at the measured node, 1.761 V; also, within 4 %, the VCSEL's forward voltage at \(I_0\).</dd>
+      <dt>\(I_0\)</dt><dd>Laser operating current, 1.36 mA.</dd>
+      <dt>\(r_d\)</dt><dd>Differential resistance of the VCSEL at \(I_0\): the slope of its V–I curve.</dd>
+      <dt>\(P,\ P_0\)</dt><dd>Optical output power, and its value at \(I_0\).</dd>
+      <dt>\(\eta\)</dt><dd>Slope efficiency, \(dP/dI\) at \(I_0\).</dd>
+      <dt>\(\nu,\ \lambda\)</dt><dd>Laser optical frequency and wavelength: 794.98 nm, \(\nu=c/\lambda\approx377\) THz.</dd>
+      <dt>\(c\)</dt><dd>Speed of light.</dd>
+      <dt>\({\rm TC}_\lambda\)</dt><dd>Temperature coefficient of the wavelength, \(d\lambda/dT\): 0.055 nm/K (datasheet).</dd>
+      <dt>\(R_{th}\)</dt><dd>Thermal resistance: cavity temperature rise per watt dissipated. 3 K/mW, assumed, typical of small-aperture VCSELs.</dd>
+      <dt>\(d\nu/dI\)</dt><dd>Current tuning of the laser frequency.</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>Why current tunes a VCSEL's wavelength <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>The emission wavelength is set by the optical length of the short laser cavity, which grows with temperature: \(d\lambda/dT={\rm TC}_\lambda\). The cavity runs warmer than its mount by \(R_{th}P_{\rm diss}\), where the dissipated power is the electrical power in minus the light out:</p>
+        <div class="eq">\[ P_{\rm diss}=V(I)\,I-P(I),\qquad \frac{dP_{\rm diss}}{dI}=V+I\frac{dV}{dI}-\frac{dP}{dI}=V_{DC}+I_0r_d-\eta=1.761+0.192-0.243=1.71\ {\rm W/A}. \]</div>
+        <p>Chaining the three steps,</p>
+        <div class="eq">\[ \frac{d\lambda}{dI}={\rm TC}_\lambda\,R_{th}\,\frac{dP_{\rm diss}}{dI}=0.055\ \tfrac{\rm nm}{\rm K}\times3\ \tfrac{\rm K}{\rm mW}\times1.71\ \tfrac{\rm mW}{\rm mA}=0.282\ {\rm nm/mA}. \]</div>
+        <p>Frequency and wavelength are related by \(\nu=c/\lambda\), so \(d\nu=-(c/\lambda^2)\,d\lambda\), with \(c/\lambda^2=474\) GHz/nm at 795 nm. Hence \(d\nu/dI=-134\) GHz/mA: more current, longer wavelength, lower frequency. One microampere moves the laser by 134 MHz, almost half the optical half-width of step 5.</p>
+        <p>The model uses this static value at every Fourier frequency. A VCSEL's thermal tuning is typically flat up to roughly 0.1–1 MHz, which covers the frequencies that matter here.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>The two readings of the voltage spectrum <span class="tag">background</span></summary>
+      <div class="body">
+        <p><b>Sense.</b> If the measured node is a resistor \(R_s\) carrying the laser current, \(V=IR_s\), and relative changes are equal: \(\delta V/V_{DC}=\delta I/I_0\). The DC level then implies \(R_s=V_{DC}/I_0=1.29\) kΩ.</p>
+        <p><b>Anode.</b> If the node is the VCSEL's own terminal, the voltage changes with current along the diode's V–I curve: \(\delta V=r_d\,\delta I\).</p>
+        <p>The ratio of the two is \((\delta V/r_d)/(I_0\,\delta V/V_{DC})=V_{DC}/(I_0r_d)=1.761/(1.36\ {\rm mA}\times141\ \Omega)=9.2\). A diode's small-signal resistance is much lower than its DC ratio \(V/I\), so the same voltage noise implies far more current noise. The comparator jitter, which the high-frequency floor of the readings caps, is what rules the anode reading out.</p>
+      </div>
+    </details>
+
+    <!-- 5 -->
     <h2>5. What the atoms do with power and wavelength</h2>
-    <p>One effective optical line of half-width \(\Gamma_{\rm opt}\), detuning \(x=\Delta/\Gamma_{\rm opt}\), absorption \(L=1/(1+x^2)\) and dispersion \(D=x/(1+x^2)\):</p>
-    <div class="eq">\[ f_{LS}=A_{LS}\,\frac{P}{P_0}\,2D(x):\qquad \frac{\partial f_{LS}}{\partial\ln P}=2A_{LS}D,\qquad \frac{\partial f_{LS}}{\partial\nu}=\frac{2A_{LS}}{\Gamma_{\rm opt}}\,\frac{1-x^2}{(1+x^2)^2}, \]</div>
-    <div class="eq">\[ R\propto P\,L(x):\quad \delta\Gamma_2=\Gamma_P\Big(\frac{\delta P}{P}-\frac{2x}{1+x^2}\frac{\delta\nu}{\Gamma_{\rm opt}}\Big),\qquad T=e^{-{\rm OD}\,L(x)}:\quad \frac{\partial\ln T}{\partial\nu}=\frac{\rm OD}{\Gamma_{\rm opt}}\,\frac{2x}{(1+x^2)^2}. \]</div>
-    <p>\(A_{LS}\) is the largest vector light shift along \(\mathbf B\) at the operating power (reached at \(|x|=1\)), \(\Gamma_P\) the pump-broadened part of \(\Gamma_2\). The signal amplitude follows the transmitted power, \(\delta\ln A=(\eta/P_0)\,\delta I+(\partial\ln T/\partial\nu)(d\nu/dI)\,\delta I\).</p>
+    <p>Model the rubidium D1 absorption seen by the laser as one effective line of half-width \(\Gamma_{\rm opt}\), and measure the laser's detuning from it in half-widths, \(x=(\nu-\nu_a)/\Gamma_{\rm opt}\). The absorptive and dispersive line shapes are then</p>
+    <div class="eq">\[ L(x)=\frac{1}{1+x^2},\qquad D(x)=\frac{x}{1+x^2}. \]</div>
+    <p>Three atomic quantities depend on the laser. The <b>light shift</b> is dispersive and proportional to power:</p>
+    <div class="eq">\[ f_{LS}=A_{LS}\,\frac{P}{P_0}\,2D(x):\qquad \frac{\partial f_{LS}}{\partial\ln P}=2A_{LS}D(x),\qquad \frac{\partial f_{LS}}{\partial\nu}=\frac{2A_{LS}}{\Gamma_{\rm opt}}\,\frac{1-x^2}{(1+x^2)^2}. \]</div>
+    <p>The <b>pumping rate</b> is absorptive, \(R_p\propto P\,L(x)\), and broadens the spin resonance (\(\Gamma_P\propto R_p\)):</p>
+    <div class="eq">\[ \delta\Gamma_2=\Gamma_P\,\delta\ln R_p=\Gamma_P\Big(\frac{\delta P}{P}-\frac{2x}{1+x^2}\,\frac{\delta\nu}{\Gamma_{\rm opt}}\Big). \]</div>
+    <p>The cell's <b>transmission</b> follows the Beer–Lambert law:</p>
+    <div class="eq">\[ \mathcal T=e^{-{\rm OD}\,L(x)}:\qquad \frac{\partial\ln\mathcal T}{\partial\nu}=\frac{\rm OD}{\Gamma_{\rm opt}}\,\frac{2x}{(1+x^2)^2}. \]</div>
+    <p>The signal amplitude follows the transmitted power \(P_T=P\,\mathcal T\), so \(\delta\ln A=\delta\ln P_T=(\eta/P_0)\,\delta I+(\partial\ln\mathcal T/\partial\nu)(d\nu/dI)\,\delta I\). At line centre (\(x=0\)) three slopes vanish (power to light shift, wavelength to pumping, wavelength to transmission), while the wavelength-to-light-shift slope is largest.</p>
+    <dl class="sym" data-step="5">
+      <dt>\(\nu_a\)</dt><dd>Centre of the effective optical line. Best read as the laser frequency at which the light shift vanishes (step 10).</dd>
+      <dt>\(\Gamma_{\rm opt}\)</dt><dd>Half-width of the optical line: 300 MHz, assumed (Doppler-broadened, cell near 90 °C).</dd>
+      <dt>\(x\)</dt><dd>Detuning of the laser in half-widths. 0 by default: the laser tuned to line centre.</dd>
+      <dt>\(L(x)\)</dt><dd>Absorptive line shape: 1 at \(x=0\), 1/2 at \(|x|=1\).</dd>
+      <dt>\(D(x)\)</dt><dd>Dispersive line shape: 0 at \(x=0\), largest (±1/2) at \(x=\pm1\).</dd>
+      <dt>\(A_{LS}\)</dt><dd>Largest light shift the light produces at the operating power, reached at \(|x|=1\): 6 Hz by default, 75 % of the 8.2 Hz the data allow (step 10).</dd>
+      <dt>\(R_p\)</dt><dd>Optical pumping rate (1/s).</dd>
+      <dt>\(\Gamma_0,\ \Gamma_P\)</dt><dd>The parts of \(\Gamma_2\) not caused and caused by the light: 75 Hz each, assumed.</dd>
+      <dt>\({\rm OD}\)</dt><dd>Optical depth of the cell at line centre: 1, assumed.</dd>
+      <dt>\(\mathcal T\)</dt><dd>Fraction of the light the cell transmits.</dd>
+      <dt>\(P_T\)</dt><dd>Power on the photodiode, \(P\,\mathcal T\).</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>Absorption, dispersion and the light shift <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Driven at a detuning \(\Delta=\nu-\nu_a\), an atomic transition of half-width \(\Gamma_{\rm opt}\) responds with a complex amplitude proportional to \(1/(\Delta-i\Gamma_{\rm opt})\). In half-widths,</p>
+        <div class="eq">\[ \frac{1}{x-i}=\frac{x+i}{1+x^2}=D(x)+i\,L(x). \]</div>
+        <p>The imaginary part, \(L\), describes absorption: light taken out of the beam, atoms excited and, through their decay, optically pumped. The real part, \(D\), describes dispersion: a phase shift of the light and, in return, a shift of the atomic energy levels by the light. That is the light shift, or AC Stark shift. Both scale with the intensity.</p>
+        <p>With circularly polarised light, the shift differs between the Zeeman sublevels in proportion to their \(m_F\) (the vector light shift). Such a shift is indistinguishable from a magnetic field along the beam, so it moves the Larmor frequency by \(f_{LS}\propto P\,D(x)\), counted along \(\mathbf B\) (step 8). Since \(D\) peaks at 1/2, at \(x=\pm1\), writing \(f_{LS}=A_{LS}(P/P_0)\,2D(x)\) makes \(A_{LS}\) the largest shift the light can produce at power \(P_0\).</p>
+        <p><b>Derivatives.</b> At fixed detuning \(f_{LS}\propto P\), so \(\partial f_{LS}/\partial\ln P=f_{LS}=2A_{LS}D\). At fixed power, with \(dx=d\nu/\Gamma_{\rm opt}\) and the quotient rule,</p>
+        <div class="eq">\[ D'(x)=\frac{(1+x^2)-x\cdot2x}{(1+x^2)^2}=\frac{1-x^2}{(1+x^2)^2},\qquad \frac{L'(x)}{L(x)}=-\frac{2x}{1+x^2}. \]</div>
+        <p><b>Pumping.</b> Each pumping cycle scrambles the precessing spin, so the pumping rate adds to the relaxation: \(\Gamma_P\propto R_p\propto P\,L(x)\), and \(\delta\Gamma_2=\Gamma_P\,[\delta\ln P+(L'/L)\,\delta x]\).</p>
+        <p><b>Transmission.</b> Absorption removes a fixed fraction of the light per unit length, so the intensity decays exponentially along the cell and \(\ln\mathcal T=-{\rm OD}\,L(x)\). Differentiating, \(\partial\ln\mathcal T/\partial x=-{\rm OD}\,L'(x)={\rm OD}\cdot2x/(1+x^2)^2\).</p>
+        <p><b>Line centre.</b> At \(x=0\), \(D=0\), \(L'=0\) and \(D'=1\). To first order, power noise cannot reach the light shift, and frequency noise cannot reach pumping or transmission; but frequency noise reaches the light shift with the full slope \(2A_{LS}/\Gamma_{\rm opt}\). This is the lever behind step 6.</p>
+      </div>
+    </details>
+
+    <!-- 6 -->
     <h2>6. One coefficient: hertz per microampere</h2>
-    <p>Collecting steps 2, 4 and 5, slow current noise moves the reading by \(K\,\delta I\), with six paths:</p>
-    <div class="eq">\[ K=\underbrace{\frac{\eta}{P_0}\Big[2A_{LS}D+\Gamma_P\tan\varepsilon+\Gamma_{\rm eff}k_{AM}\Big]}_{\text{amplitude paths}}+\underbrace{\frac{d\nu}{dI}\Big[\frac{\partial f_{LS}}{\partial\nu}-\Gamma_P\tan\varepsilon\,\frac{2x}{(1+x^2)\Gamma_{\rm opt}}+\Gamma_{\rm eff}k_{AM}\frac{\partial\ln T}{\partial\nu}\Big]}_{\text{wavelength paths}} \]</div>
-    <div class="eq">\[ S_{\nu,\rm laser}(f)=\Big|K_{\rm direct}+K_{\rm loop}H_{\rm loop}(f)\Big|^2\delta I^2(f)+f^2\tan^2\theta_h\Big(\frac{\partial\ln A}{\partial I}\Big)^2\delta I^2(f). \]</div>
-    <p>\(k_{AM}\) is the electronics' phase change per unit relative amplitude change, and the last term is the comparator hysteresis of step 7. The paths add coherently because one current drives them all.</p>
+    <p>Chaining steps 2, 4 and 5, a slow current change \(\delta I\) moves the oscillation by \(K\,\delta I\), along six paths:</p>
+    <div class="eq">\[ K=\underbrace{\frac{\eta}{P_0}\Big[2A_{LS}D+\Gamma_P\tan\varepsilon+\Gamma_{\rm eff}k_{AM}\Big]}_{\text{amplitude paths}}+\underbrace{\frac{d\nu}{dI}\Big[\frac{\partial f_{LS}}{\partial\nu}-\Gamma_P\tan\varepsilon\,\frac{2x}{(1+x^2)\Gamma_{\rm opt}}+\Gamma_{\rm eff}k_{AM}\frac{\partial\ln\mathcal T}{\partial\nu}\Big]}_{\text{wavelength paths}} \]</div>
+    <p>The first term in each bracket is a light shift, which moves the line itself; together these two form \(K_{\rm direct}\). The other four act through the loop's balance and form \(K_{\rm loop}\), which settles with \(H_{\rm loop}\) (step 2). One current drives all six, so they add as amplitudes, with their signs (fact 4). The comparator's hysteresis (step 7) adds a seventh path, which responds to the rate of change of the amplitude:</p>
+    <div class="eq">\[ S_{f_0}^{\rm laser}(f)=\Big|K_{\rm direct}+K_{\rm loop}H_{\rm loop}(f)\Big|^2\delta I^2(f)+f^2\tan^2\theta_h\Big(\frac{\partial\ln P_T}{\partial I}\Big)^2\delta I^2(f). \]</div>
     <p class="note"><b>Why amplitude loses.</b> One microampere changes the power by \(\eta/P_0=0.17\,\%\), but moves the laser by 134 MHz, 0.45 of the optical half-width. Every atomic response is a function of \(P\,L(x)\) or \(P\,D(x)\), so the wavelength lever is \((|d\nu/dI|/\Gamma_{\rm opt})/(\eta/P_0)\approx255\) times longer. At line centre the power-to-light-shift path vanishes altogether (\(D(0)=0\)), while the wavelength-to-light-shift slope is largest.</p>
+    <dl class="sym" data-step="6">
+      <dt>\(K\)</dt><dd>Total coupling \(\partial f_0/\partial I\): Hz/A in the formula, quoted in Hz/µA.</dd>
+      <dt>\(\eta/P_0\)</dt><dd>Relative power change per ampere (step 4).</dd>
+      <dt>\(k_{AM}\)</dt><dd>Phase change of the electronics per unit relative change of signal amplitude (rad): amplifiers and comparators delay a larger signal slightly differently (AM-to-PM conversion). 0.02 rad assumed.</dd>
+      <dt>\(K_{\rm direct}\)</dt><dd>Sum of the two light-shift paths.</dd>
+      <dt>\(K_{\rm loop}\)</dt><dd>Sum of the four paths through the loop: pulling by pump broadening, and AM-to-PM.</dd>
+      <dt>\(\theta_h\)</dt><dd>Phase of the signal at which the comparator fires (step 7).</dd>
+      <dt>\(S_{f_0}^{\rm laser}(f)\)</dt><dd>The laser-current part of \(S_{f_0}\) (Hz²/Hz).</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>The six paths, one chain rule at a time <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Each path is the product of the links it passes through. The links come from step 4 (current to power and to wavelength), step 5 (power and wavelength to the atoms) and step 2 (atoms and loop phase to the oscillation frequency).</p>
+        <div class="tblwrap"><table class="pathtab">
+          <thead><tr><th>Path</th><th>Chain</th><th>Factor (Hz/A)</th></tr></thead>
+          <tbody>
+            <tr><td class="txt">1. Power → light shift</td><td class="txt">\(\delta I\to\delta\ln P\to\delta f_{LS}\)</td><td class="txt">\(\dfrac{\eta}{P_0}\cdot2A_{LS}D\)</td></tr>
+            <tr><td class="txt">2. Power → pumping → pulling</td><td class="txt">\(\delta I\to\delta\ln P\to\delta\Gamma_2\to\delta f_0\)</td><td class="txt">\(\dfrac{\eta}{P_0}\cdot\Gamma_P\cdot\tan\varepsilon\)</td></tr>
+            <tr><td class="txt">3. Power → amplitude → electronics phase</td><td class="txt">\(\delta I\to\delta\ln A\to\delta\varepsilon\to\delta f_0\)</td><td class="txt">\(\dfrac{\eta}{P_0}\cdot k_{AM}\cdot\Gamma_{\rm eff}\)</td></tr>
+            <tr><td class="txt">4. Wavelength → light shift</td><td class="txt">\(\delta I\to\delta\nu\to\delta f_{LS}\)</td><td class="txt">\(\dfrac{d\nu}{dI}\cdot\dfrac{\partial f_{LS}}{\partial\nu}\)</td></tr>
+            <tr><td class="txt">5. Wavelength → pumping → pulling</td><td class="txt">\(\delta I\to\delta\nu\to\delta\ln R_p\to\delta\Gamma_2\to\delta f_0\)</td><td class="txt">\(\dfrac{d\nu}{dI}\cdot\Big(-\dfrac{2x}{(1+x^2)\Gamma_{\rm opt}}\Big)\cdot\Gamma_P\cdot\tan\varepsilon\)</td></tr>
+            <tr><td class="txt">6. Wavelength → transmission → electronics phase</td><td class="txt">\(\delta I\to\delta\nu\to\delta\ln\mathcal T\to\delta\varepsilon\to\delta f_0\)</td><td class="txt">\(\dfrac{d\nu}{dI}\cdot\dfrac{\partial\ln\mathcal T}{\partial\nu}\cdot k_{AM}\cdot\Gamma_{\rm eff}\)</td></tr>
+          </tbody>
+        </table></div>
+        <p><b>Worked example at the defaults</b> (\(x=0\), \(A_{LS}=6\) Hz, \(\Gamma_P=75\) Hz, \(\varepsilon=20^\circ\), \(k_{AM}=0.02\), \(\Gamma_{\rm eff}=170\) Hz). Per microampere, \(\eta/P_0=1.75\times10^{-3}\) and \(d\nu/dI=-134\) MHz:</p>
+        <div class="eq">\[ \begin{aligned} \text{path 2:}&amp;\quad 1.75\times10^{-3}\times75\ {\rm Hz}\times\tan20^\circ=+0.048\ {\rm Hz}/\mu{\rm A},\\ \text{path 3:}&amp;\quad 1.75\times10^{-3}\times0.02\times170\ {\rm Hz}=+0.006\ {\rm Hz}/\mu{\rm A},\\ \text{path 4:}&amp;\quad -134\ {\rm MHz}\times\frac{2\times6\ {\rm Hz}}{300\ {\rm MHz}}=-5.35\ {\rm Hz}/\mu{\rm A}. \end{aligned} \]</div>
+        <p>Paths 1, 5 and 6 vanish at \(x=0\). So \(K\approx-5.3\) Hz/µA, a hundred times the amplitude paths' 0.054 Hz/µA. The sign of \(A_{LS}\), and with it the sign of \(K\), depends on the light's helicity relative to \(\mathbf B\), which the model does not fix; the test of step 11 measures it.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Why the paths add as amplitudes, and the hysteresis term as power <span class="tag">background</span></summary>
+      <div class="body">
+        <p>All six paths start from the same \(\delta I(t)\). At each Fourier frequency their contributions are copies of one waveform scaled by their factors \(K_i\), so they add before squaring: \(|\sum_iK_i|^2\). Had they come from independent sources, the powers \(\sum_i|K_i|^2\) would add instead. Paths of opposite sign can cancel, which is why \(x\), the sign of \(A_{LS}\) and \(\varepsilon\) matter.</p>
+        <p>The loop paths are multiplied by \(H_{\rm loop}(f)\), which is complex: above \(\Gamma_{\rm eff}\) they lag and fall away. The hysteresis path is proportional to the time derivative of the amplitude (step 7), a factor \(if\) in Fourier terms. It is therefore 90° out of phase with the static paths and adds to them in power, as the second term.</p>
+      </div>
+    </details>
+
+    <!-- 7 -->
     <h2>7. The comparator</h2>
-    <p>The trigger fires at the noisy signal's crossing. Its rms phase error comes from all the noise that passes the filters in front of it, referred to the signal at \(f_0\):</p>
+    <p>The comparator fires when the noisy signal crosses its threshold, so noise moves each edge in time. The rms phase error of one edge comes from all the noise that passes the filters in front of the comparator, referred to the signal at \(f_0\). Here \(N_0\) is the density of the added noise across 40–160 kHz, where the filters pass most:</p>
     <div class="eq">\[ \sigma_\varphi^2=\frac{N_0B_{\rm eff}}{A^2}=\frac{S_{\varphi,\rm add}}{2}B_{\rm eff},\qquad B_{\rm eff}=\frac{\int_0^\infty|H(f)|^2df}{|H(f_0)|^2},\qquad \sigma_e^2=\Big(\frac{\sigma_\varphi}{2\pi f_0}\Big)^2+\sigma_{\rm timer}^2, \]</div>
-    <div class="eq">\[ |H(f)|^2=\left[\frac{(f/f_{hp})^2}{1+(f/f_{hp})^2}\cdot\frac{1}{1+(f/f_{lp})^2}\right]^{n}\frac{1}{1+(f/f_{amp})^2}. \]</div>
-    <p>Two 41 kHz / 159 kHz RC sections (before U19 and before U20) and U19's 35 kHz closed-loop bandwidth give \(B_{\rm eff}\approx0.73\) MHz at 14.57 kHz: the high-passes cut the signal by 9× while passing 40–160 kHz noise. With hysteresis the trigger fires at \(A\sin\theta_h=V_h\), so an amplitude change moves it:</p>
-    <div class="eq">\[ \delta\theta_h=-\tan\theta_h\,\delta\ln A\quad\Longrightarrow\quad S_{\nu,h}(f)=f^2\tan^2\theta_h\,S_{\delta\ln A}(f). \]</div>
+    <div class="eq">\[ |H(f)|^2=\left[\frac{(f/f_{hp})^2}{1+(f/f_{hp})^2}\cdot\frac{1}{1+(f/f_{lp})^2}\right]^{n_{RC}}\frac{1}{1+(f/f_{amp})^2}. \]</div>
+    <p>Two 41 kHz / 159 kHz RC sections (before U19 and before U20) and U19's 35 kHz closed-loop bandwidth give \(B_{\rm eff}\approx0.73\) MHz at 14.57 kHz: the high-passes cut the signal by 9× while passing the 40–160 kHz noise. With the defaults, \(\sigma_\varphi=3.1\) mrad and \(\sigma_e=34\) ns.</p>
+    <p>With hysteresis the trigger fires at a phase \(\theta_h\) where \(A\sin\theta_h=V_h\), so a change of amplitude moves it:</p>
+    <div class="eq">\[ \delta\theta_h=-\tan\theta_h\,\delta\ln A\quad\Longrightarrow\quad S_{f_0}^{\rm hyst}(f)=f^2\tan^2\theta_h\,S_{\delta\ln A}(f). \]</div>
     <p>A constant trigger delay cancels between start and stop; only its rate of change reaches the reading, hence the factor \(f^2\).</p>
+    <dl class="sym" data-step="7">
+      <dt>\(\sigma_\varphi\)</dt><dd>Rms phase error of one edge caused by the added noise (rad).</dd>
+      <dt>\(H(f)\)</dt><dd>Voltage transfer function from the photodiode to the comparator input.</dd>
+      <dt>\(B_{\rm eff}\)</dt><dd>Noise-equivalent bandwidth at the comparator, referred to the signal (Hz).</dd>
+      <dt>\(\sigma_{\rm timer}\)</dt><dd>The timer's own single-shot error: 35 ps (TDC7200, typical).</dd>
+      <dt>\(f_{hp},\ f_{lp}\)</dt><dd>High-pass and low-pass corners of each RC band-pass section: 41 and 159 kHz.</dd>
+      <dt>\(n_{RC}\)</dt><dd>Number of RC sections in front of the timing edge: 2.</dd>
+      <dt>\(f_{amp}\)</dt><dd>Closed-loop bandwidth of U19: 35 kHz (35 MHz gain–bandwidth at a gain of 1001).</dd>
+      <dt>\(V_h\)</dt><dd>The comparator's hysteresis: how far above the midpoint a rising signal must go to switch it (V).</dd>
+      <dt>\(\theta_h\)</dt><dd>Phase of the signal at which it switches; \(\tan\theta_h\approx V_h/A=0.10\), assumed.</dd>
+      <dt>\(S_{\delta\ln A}(f)\)</dt><dd>PSD of the relative amplitude: \((\partial\ln P_T/\partial I)^2\delta I^2(f)\) for current noise.</dd>
+      <dt>\(S_{f_0}^{\rm hyst}(f)\)</dt><dd>The resulting PSD of the frequency of the edges (Hz²/Hz).</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>Timing jitter from noise at a crossing <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Near a rising zero crossing at \(t_c\), the signal at the comparator is a straight line, \(v(t)\approx2\pi f_0A'\,(t-t_c)\), where \(A'=A|H(f_0)|\) is the signal amplitude after the filters. A noise voltage \(v_n\) moves the crossing to where \(v+v_n=0\):</p>
+        <div class="eq">\[ \delta t=-\frac{v_n}{2\pi f_0A'},\qquad \sigma_e=\frac{\sigma_v}{2\pi f_0A'},\qquad \sigma_\varphi=2\pi f_0\,\sigma_e=\frac{\sigma_v}{A'} . \]</div>
+        <p>For white input noise of density \(N_0\), the noise voltage at the comparator has the variance \(\sigma_v^2=N_0\int_0^\infty|H(f)|^2df\) (facts 1 and 2). Dividing by \(A'^2=A^2|H(f_0)|^2\) gives \(\sigma_\varphi^2=N_0B_{\rm eff}/A^2\). The jitter equals what an ideal filter of width \(B_{\rm eff}\) and unit gain at \(f_0\) would let through.</p>
+        <p><b>Why \(B_{\rm eff}\) is large.</b> Each RC section passes the fraction \((f/f_{hp})^2/[1+(f/f_{hp})^2]=0.11\) of the power at \(f_0=14.57\) kHz, so two sections cut the signal amplitude by about 9×. Noise near the middle of the band, around 81 kHz, passes each section with about 60 % of its power. Measured against the weakened signal, the noise looks as if it came from a band 0.73 MHz wide. The filters were designed for an 80 kHz signal.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>How hysteresis turns amplitude noise into timing noise <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>With hysteresis, a rising edge fires when the signal reaches \(V_h\) rather than zero, at the phase \(\theta_h\) where \(A\sin\theta_h=V_h\). Hold \(V_h\) fixed and let \(A\) change:</p>
+        <div class="eq">\[ \sin\theta_h\,\delta A+A\cos\theta_h\,\delta\theta_h=0\quad\Rightarrow\quad\delta\theta_h=-\tan\theta_h\,\frac{\delta A}{A}=-\tan\theta_h\,\delta\ln A . \]</div>
+        <p>The edges fire where \(\Phi(t)=2\pi j+\theta_h(t)\) for whole numbers \(j\). The edge train therefore has the phase \(\Phi-\theta_h\) and the frequency \(f_0+\delta f_0-\dot\theta_h/2\pi\). A constant \(\theta_h\) is a fixed delay that cancels in every period, while a changing one adds \(-\dot\theta_h/2\pi\). By fact 3 its PSD is \(f^2S_{\theta_h}=f^2\tan^2\theta_h\,S_{\delta\ln A}\). This path vanishes at zero frequency and grows towards high frequencies, from where aliasing brings it into the band.</p>
+      </div>
+    </details>
+
+    <!-- 8 -->
     <h2>8. Magnetic field</h2>
-    <div class="eq">\[ S_\nu^{\rm field}(f)=\gamma^2\Big[b_1^2\Big(\frac{1\ {\rm Hz}}{f}\Big)^{2\beta}+b_w^2+\big(k_c\,p\,i_c(f)\big)^2\Big],\qquad \gamma=6.9958\ {\rm Hz/nT}. \]</div>
-    <p>\(i_c\) is the coil-driver current noise from the board's SPICE analysis (29 pA/√Hz at 10 Hz with the coarse filter in, 4.1 nA/√Hz bypassed), \(k_c\) the coil constant (6 fT/pA on X and Y) and \(p\) its projection on \(\mathbf B\).</p>
+    <div class="eq">\[ S_{f_0}^{\rm field}(f)=\gamma^2\Big[b_1^2\Big(\frac{1\ {\rm Hz}}{f}\Big)^{2\beta}+b_w^2+\big(k_c\,p\,i_c(f)\big)^2\Big],\qquad \gamma=6.9958\ {\rm Hz/nT}. \]</div>
+    <p>The first term is the ambient field noise, a power law fitted to the readings. The second is a white field floor. The third is the noise of the board's own coil drivers, from the SPICE analysis: 29 pA/√Hz at 10 Hz with the coarse filter in, 4.1 nA/√Hz with it bypassed.</p>
+    <dl class="sym" data-step="8">
+      <dt>\(S_{f_0}^{\rm field}(f)\)</dt><dd>The magnetic-field part of \(S_{f_0}\) (Hz²/Hz).</dd>
+      <dt>\(b_1\)</dt><dd>Ambient field noise at 1 Hz (ASD): 44 pT/√Hz, fitted.</dd>
+      <dt>\(\beta\)</dt><dd>Slope of the ambient ASD, which falls as \(f^{-\beta}\): 0.73, fitted.</dd>
+      <dt>\(b_w\)</dt><dd>White field floor (ASD): 0.3 pT/√Hz.</dd>
+      <dt>\(i_c(f)\)</dt><dd>Current noise of the coil driver (ASD, A/√Hz).</dd>
+      <dt>\(k_c\)</dt><dd>Coil constant, field per current: 6 fT/pA on X and Y (0.7 fT/pA on Z).</dd>
+      <dt>\(p\)</dt><dd>Projection of the coil's field on \(\mathbf B\): 0.7.</dd>
+      <dt>\(\mathbf B,\ B\)</dt><dd>The bias field, and its magnitude: \(f_0/\gamma=2.08\ \mu\)T.</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>Why only the field component along B counts <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>The oscillation runs at the Larmor frequency \(f_L=\gamma|\mathbf B|\), set by the magnitude of the field. Add a small perturbation \(\mathbf b\) to the bias field:</p>
+        <div class="eq">\[ |\mathbf B+\mathbf b|=\sqrt{B^2+2\,\mathbf B\cdot\mathbf b+b^2}\approx B+\hat{\mathbf B}\cdot\mathbf b+\frac{b_\perp^2}{2B}. \]</div>
+        <p>To first order only the component along \(\mathbf B\) counts. Transverse components enter at second order, \(b_\perp^2/2B\), which is negligible for picotesla noise on a 2 µT field. Hence the projection \(p\) for the coils, and the light shift counted along \(\mathbf B\).</p>
+        <p>For the F = 2 ground state of ⁸⁷Rb, \(\gamma=g_F\mu_B/h\) with \(g_F\approx1/2\): half of 14.0 GHz/T, or 7.00 Hz/nT. The frequency PSD is \(\gamma^2\) times the field PSD. An ASD slope \(f^{-\beta}\) is a PSD slope \(f^{-2\beta}\), so \(\beta=0.73\) means a PSD falling as \(f^{-1.46}\), between flicker (\(f^{-1}\)) and random-walk (\(f^{-2}\)) noise.</p>
+      </div>
+    </details>
+
+    <!-- 9 -->
     <h2>9. Below threshold</h2>
-    <p>Below threshold the loop is a narrow filter of its own noise. Its envelope is a complex Ornstein–Uhlenbeck process, \(dz=-2\pi\Gamma_{cl}z\,dt+dW\), and each reading is \(\Delta\arg z/(2\pi\tau)\). Simulated with a 73-cycle gate, this gives white frequency noise \(h_0\approx(2\text{–}4)\,\Gamma_{cl}\); the phase slips when \(|z|\) passes near zero raise it above the pure-diffusion value \(2\Gamma_{cl}/\pi\). The measured floor is \(h_0\lesssim0.019^2=3.6\times10^{-4}\ {\rm Hz^2/Hz}\), so \(\Gamma_{cl}\lesssim1.2\times10^{-4}\) Hz. With \(\Gamma_2\approx150\) Hz that needs \(1-g/g_{th}\lesssim10^{-6}\), which a free-running analog loop cannot hold for five minutes. The loop is oscillating.</p>
+    <p>Below threshold there is no limit cycle. The electronics amplify the spins' own noise, and the "oscillation" is noise filtered by a sharp but finite resonance. Its complex envelope follows an Ornstein–Uhlenbeck process, and each reading measures the envelope's phase advance over the gate:</p>
+    <div class="eq">\[ dz=-2\pi\Gamma_{cl}\,z\,dt+dW,\qquad y_k-f_0=\frac{\Delta\arg z}{2\pi\tau}. \]</div>
+    <p>Simulated with a 73-cycle gate, this gives white frequency noise of density \(h_0\approx(2\text{–}4)\,\Gamma_{cl}\). Phase slips when \(|z|\) passes near zero raise it above the pure-diffusion value \(2\Gamma_{cl}/\pi\). The measured floor is \(h_0\lesssim0.019^2=3.6\times10^{-4}\ {\rm Hz^2/Hz}\), so \(\Gamma_{cl}\lesssim1.2\times10^{-4}\) Hz. With \(\Gamma_2\approx150\) Hz that needs \(1-g/g_{th}\lesssim10^{-6}\), which a free-running analog loop cannot hold for five minutes. The loop is oscillating.</p>
+    <dl class="sym" data-step="9">
+      <dt>\(z(t)\)</dt><dd>Complex envelope of the signal, in a frame rotating at \(f_0\): \(|z|\) is the amplitude, \(\arg z\) the phase.</dd>
+      <dt>\(\Gamma_{cl}\)</dt><dd>Closed-loop half-width: the width of the resonance that the regeneration leaves (Hz).</dd>
+      <dt>\(W(t)\)</dt><dd>Complex Wiener process: the running integral of the white noise that drives \(z\).</dd>
+      <dt>\(\Delta\arg z\)</dt><dd>Phase advance of \(z\) during one gate (rad).</dd>
+      <dt>\(h_0\)</dt><dd>Level of the white frequency noise in the readings (Hz²/Hz).</dd>
+      <dt>\(g_{th}\)</dt><dd>Feedback rate at threshold, \(\Gamma_2/\cos\varepsilon\).</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>A regenerative amplifier below threshold <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Take the closed-loop equation of step 2 with \(g\cos\varepsilon\lt\Gamma_2\), and add the noise that drives the spins and the electronics. In a frame rotating at the oscillation frequency,</p>
+        <div class="eq">\[ \frac{dz}{dt}=-2\pi\,(\Gamma_2-g\cos\varepsilon)\,z+\xi(t)=-2\pi\Gamma_{cl}\,z+\xi(t),\qquad \Gamma_{cl}=\Gamma_2\Big(1-\frac{g}{g_{th}}\Big), \]</div>
+        <p>with \(\xi\) complex white noise (\(dW=\xi\,dt\)). This is the Ornstein–Uhlenbeck process: \(z\) wanders, pulled back towards zero at the rate \(2\pi\Gamma_{cl}\). Its spectrum is a Lorentzian of half-width \(\Gamma_{cl}\). Feedback narrows the spins' line from \(\Gamma_2\) to \(\Gamma_{cl}\), by the regeneration factor \(1-g/g_{th}\), but the line stays finite until threshold.</p>
+        <p><b>Line width and frequency noise.</b> White frequency noise of one-sided density \(h_0\) produces a Lorentzian line of full width \(\pi h_0\), the relation used for the laser in step 3. So if the amplitude were constant and only the phase diffused, a half-width \(\Gamma\) would mean \(h_0=2\Gamma/\pi\). In filtered noise the amplitude fluctuates as well. When \(|z|\) passes close to zero, the phase can jump by up to \(\pi\) in a short time, and these slips add frequency noise. The simulation, with the counter's 73-cycle gate, gives \(h_0\approx3\,\Gamma_{cl}\).</p>
+        <p><b>The numbers.</b> The readings' white floor is at most 0.019 Hz/√Hz, so \(h_0\le3.6\times10^{-4}\) Hz²/Hz and \(\Gamma_{cl}\le1.2\times10^{-4}\) Hz. Then \(1-g/g_{th}=\Gamma_{cl}/\Gamma_2\le8\times10^{-7}\): the loop gain would have to sit within one part in a million of threshold, steadily, for the five minutes of the record. Analog gain drifts by far more than that with temperature and supply voltage, so the loop must be above threshold and limiting.</p>
+      </div>
+    </details>
+
+    <!-- 10 -->
     <h2>10. Fitting and limits</h2>
     <ul>
-      <li>The fit minimises the rms of \(\ln(\text{model}/\text{measured})\) over the robust band levels (median × 1/ln 2), by Nelder–Mead in log parameters. Lines are not modelled.</li>
+      <li>The fit adjusts the parameters ticked on the budget tab (\(A_{LS}\), \(m\), \(b_1\), \(\beta\), and a scale \(k_I\) on the current noise) to minimise the rms log ratio between model and measurement over the robust band levels,
+        <div class="eq">\[ \text{cost}=\sqrt{\frac1J\sum_{j=1}^{J}\Big[\ln\sqrt{S_y^{\rm model}(f_j)}-\ln\sqrt{S_y^{\rm meas}(f_j)}\Big]^2}, \]</div>
+        by Nelder–Mead in the logarithms of the parameters. Spectral lines are not modelled.</li>
       <li>\(A_{LS}\) and the field term \(b_1,\beta\) are nearly degenerate: a pure field law with \(\beta=0.73\) fits as well as any mix. The driver spectrum is flatter than the readings between 10 and 90 Hz, which caps the laser's share; that cap is the only firm statement about the laser here.</li>
-      <li>The driver noise was measured on 19 November and the readings on 5 October. A simultaneous measurement, or a direct current-modulation test, would remove this assumption.</li>
+      <li>The driver noise was measured on 19 November and the readings on 5 October. A simultaneous measurement, or the current-modulation test of step 11, would remove this assumption.</li>
       <li>One Lorentzian optical line stands in for the Doppler-broadened F = 2 → F′ = 1, 2 pair. The zero of the light shift then need not coincide with the absorption maximum, so \(x\) is best read as the distance from the light-shift zero.</li>
-      <li>The laser-heater driver and cell temperature are not included. They act below about 0.3 Hz, where the model lacks driver data and extrapolates.</li>
+      <li>The laser-heater driver and the cell temperature are not included. They act below about 0.3 Hz, where the model lacks driver data and extrapolates.</li>
     </ul>
+    <dl class="sym" data-step="10">
+      <dt>\(f_j\)</dt><dd>Centre of band \(j\); \(J\) bands between 0.01 and 95 Hz are fitted.</dd>
+      <dt>\(S_y^{\rm meas}(f_j)\)</dt><dd>Robust level of the measured spectrum in band \(j\): the median of the periodogram values in the band, divided by \(\ln2\).</dd>
+      <dt>\(S_y^{\rm model}(f_j)\)</dt><dd>The model's \(S_y\): step 1 applied to the sum of steps 2–9.</dd>
+      <dt>\(k_I\)</dt><dd>Factor applied to the inferred current noise \(\delta I\); 1 by default.</dd>
+    </dl>
 
+    <details class="derive">
+      <summary>Robust band levels, and why the fit compares logarithms <span class="tag">background</span></summary>
+      <div class="body">
+        <p>A periodogram value of Gaussian noise is the true PSD times an exponential random variable of mean 1 (fact 6), whose median is \(\ln2=0.693\). The median of the values in a band, divided by \(\ln2\), therefore estimates the mean level, as the plain average would. Unlike the average, it is barely moved by a few spectral lines in the band, such as the 50 Hz line and its aliases, or the 1.25 Hz of a modulation test.</p>
+        <p>The cost compares logarithms because the spectrum spans four decades of frequency and two of level: an error of 10 % costs the same at 0.01 Hz as at 90 Hz. Nelder–Mead is a derivative-free search that moves a simplex of trial points downhill. Working in the logarithms of the parameters keeps them positive and makes a factor of two the same step at any scale.</p>
+        <p>The fit finds a model that matches; it does not prove the model unique. Sources with similar spectral shapes can be traded against each other, as the second point above says.</p>
+      </div>
+    </details>
+
+    <!-- 11 -->
     <h2>11. The laser-current test</h2>
-    <p>The firmware drives \(I(t)=I_0+a_k\,\delta I_{\rm code}\,s(t)\), with \(s=\pm1\) the square wave of period \(T_m\), \(\delta I_{\rm code}=1.5\ {\rm mA}/32768=45.8\) nA and \(a_k\) the step of the block that period \(k\) falls in. The readings in period \(k\) are fitted with</p>
-    <div class="eq">\[ y_n=c_k\,s(t_n)+b_0+b_1\,(t_n-t_k)\;\big[+\textstyle\sum_\ell\alpha_\ell\cos2\pi f_\ell t_n+\beta_\ell\sin2\pi f_\ell t_n\big], \]</div>
-    <p>the bracket being the mains lines. The offset and slope take out the slow drift. The fitted step is a linear filter of the readings, \(c_k=\sum_n w_ny_n\) with \(w\) the first row of \((A^{\mathsf T}A)^{-1}A^{\mathsf T}\), so its scatter follows from the spectrum of the readings:</p>
-    <div class="eq">\[ \sigma_c^2=\int_0^{f_s/2}S_y(f)\,\Big|\sum_nw_n\,e^{-2\pi i f t_n}\Big|^2df\ \approx\ (0.27\ {\rm Hz})^2\quad\text{for }T_m=0.8\text{ s and the 5 October spectrum.} \]</div>
+    <p>The firmware drives \(I(t)=I_0+a_k\,\delta I_{\rm code}\,s(t)\): a square wave \(s=\pm1\) of period \(T_m\), with \(\delta I_{\rm code}=1.5\ {\rm mA}/32768=45.8\) nA per DAC code, and \(a_k\) the step, in codes, of the block that period \(k\) falls in. The readings \(y_n\), taken at times \(t_n\) inside period \(k\), are fitted with</p>
+    <div class="eq">\[ y_n=c_k\,s(t_n)+\mu_k+\rho_k\,(t_n-\bar t_k)\;\Big[+\textstyle\sum_\ell u_\ell\cos2\pi f_\ell t_n+v_\ell\sin2\pi f_\ell t_n\Big]. \]</div>
+    <p>The offset \(\mu_k\) and slope \(\rho_k\) take out the slow drift, and the bracket takes out the mains lines. The fitted half-step is a fixed weighted sum of the readings, \(c_k=\sum_nw_ny_n\), so its scatter follows from the spectrum of the readings:</p>
+    <div class="eq">\[ \sigma_c^2=\int_0^{f_s/2}S_y(f)\,\big|W(f)\big|^2df,\qquad W(f)=\sum_nw_n\,e^{-2\pi i f t_n};\qquad \sigma_c\approx0.27\ {\rm Hz}\ \text{for }T_m=0.8\text{ s and the 5 October spectrum.} \]</div>
     <p>With \(c_k=K\,a_k\,\delta I_{\rm code}\), the least-squares coupling and its error are</p>
     <div class="eq">\[ \hat K=\frac{\sum_kc_k\,a_k}{\delta I_{\rm code}\sum_ka_k^2},\qquad \sigma_K=\frac{\sigma_c}{\delta I_{\rm code}\sqrt{\sum_ka_k^2}}. \]</div>
-    <p>Before fitting, the script has to find the square wave, whose period is off by the ATtiny's oscillator error (up to about 2 %). It searches the periodogram near \(1/T_m\) and calls the modulation found when the peak stands 30 times above the mean noise power. The fundamental of a square wave of mean step \(\bar a\) has amplitude \((4/\pi)\,\bar a\,K\,\delta I_{\rm code}\), and over a record of length \(T\) its periodogram peak stands \(T A^2/(2S_y)\) above the noise, so the smallest coupling a run can find is</p>
-    <div class="eq">\[ K_{\min}=\frac{\sqrt{60\,S_y(1/T_m)/T}}{(4/\pi)\,\bar a\,\delta I_{\rm code}}\ \approx\ 0.14\ {\rm Hz/\mu A}\quad\text{for 20 minutes.} \]</div>
-    <p>The edge time is then refined by maximising the matched response, and the schedule's alignment and sign come from comparing the fitted steps with every cyclic shift of the block order (\(\chi^2\) at the block boundaries). If all of \(K\) is the light shift near line centre (step 6 with \(x=0\)), the equivalent peak light shift is</p>
-    <div class="eq">\[ A_{LS}=\frac{|K|\,\Gamma_{\rm opt}}{2\,|d\nu/dI|}\ \approx\ 1.1\ {\rm Hz}\ \text{per}\ {\rm Hz/\mu A}. \]</div>
+    <p>Before fitting, the script has to find the square wave, whose period is off by the ATtiny's clock error (up to a few per cent). It searches the periodogram within ±4 % of \(1/T_m\) and calls the modulation found when the peak stands 30 times above the mean noise power there. The square wave's fundamental has the amplitude \(Y_1=(4/\pi)\,\bar a\,K\,\delta I_{\rm code}\), and over a record of length \(T_{\rm rec}\) its periodogram peak stands \(T_{\rm rec}Y_1^2/(2S_y)\) above the noise. The smallest coupling a run can find is therefore</p>
+    <div class="eq">\[ K_{\min}=\frac{\sqrt{60\,S_y(1/T_m)/T_{\rm rec}}}{(4/\pi)\,\bar a\,\delta I_{\rm code}}\ \approx\ 0.14\ {\rm Hz}/\mu{\rm A}\quad\text{for 20 minutes.} \]</div>
+    <p>Once the modulation is found, the script refines the edge time by maximising the matched response, aligns the schedule by trying every offset of the block order, and takes the sign from which half-period is the high one (\(\chi^2\) of the periods at the block boundaries). If all of \(K\) is light shift near line centre (step 6 with \(x=0\)), the equivalent peak light shift is</p>
+    <div class="eq">\[ A_{LS}=\frac{|K|\,\Gamma_{\rm opt}}{2\,|d\nu/dI|}\ \approx\ 1.1\ {\rm Hz}\ \text{per}\ {\rm Hz}/\mu{\rm A}. \]</div>
+    <dl class="sym" data-step="11">
+      <dt>\(I(t)\)</dt><dd>Laser current during the test; \(I_0\) is its set point (step 4).</dd>
+      <dt>\(\delta I_{\rm code}\)</dt><dd>Current per DAC code: 1.5 mA / 32 768 = 45.8 nA.</dd>
+      <dt>\(a_k\)</dt><dd>Step of period \(k\), in codes: 0, \(a_{\max}/4\), \(a_{\max}/2\) or \(a_{\max}\), depending on the block. \(a_{\max}=16\) by default.</dd>
+      <dt>\(s(t)\)</dt><dd>The ±1 square wave.</dd>
+      <dt>\(T_m\)</dt><dd>Modulation period: 0.8 s by default, a fundamental at 1.25 Hz.</dd>
+      <dt>\(\bar t_k\)</dt><dd>Centre of modulation period \(k\) (here \(k\) counts periods, not readings).</dd>
+      <dt>\(n,\ t_n,\ y_n\)</dt><dd>Index, time and value of a reading.</dd>
+      <dt>\(c_k\)</dt><dd>Fitted half-step in period \(k\) (Hz): half the frequency difference between the high and low halves.</dd>
+      <dt>\(\mu_k,\ \rho_k\)</dt><dd>Offset (Hz) and drift rate (Hz/s) fitted in period \(k\).</dd>
+      <dt>\(f_\ell,\ u_\ell,\ v_\ell\)</dt><dd>Mains harmonics (50, 100, 150 and 250 Hz), and their fitted cosine and sine amplitudes.</dd>
+      <dt>\(w_n\)</dt><dd>Weights that turn the readings of one period into \(c_k\).</dd>
+      <dt>\(W(f)\)</dt><dd>Frequency response of those weights.</dd>
+      <dt>\(\sigma_c\)</dt><dd>Rms scatter of \(c_k\) caused by noise (Hz).</dd>
+      <dt>\(\hat K,\ \sigma_K\)</dt><dd>Estimate of \(K\), and its standard error.</dd>
+      <dt>\(\bar a\)</dt><dd>Mean step over the record, in codes: 7 for blocks of 0, 4, 8 and 16.</dd>
+      <dt>\(Y_1\)</dt><dd>Amplitude of the square wave's fundamental in the readings (Hz).</dd>
+      <dt>\(T_{\rm rec}\)</dt><dd>Length of the record (s).</dd>
+      <dt>\(S_y(1/T_m)\)</dt><dd>PSD of the readings at the modulation frequency: about \((0.25\ {\rm Hz})^2\)/Hz at 1.25 Hz.</dd>
+      <dt>\(K_{\min}\)</dt><dd>Smallest \(|K|\) the search would find.</dd>
+      <dt>\(\chi^2\)</dt><dd>Sum of squared residuals in units of \(\sigma_c^2\), used to choose between alignments.</dd>
+    </dl>
+
+    <details class="derive">
+      <summary>A least-squares fit is a linear filter <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Collect the readings of one period in a vector \(\mathbf y\), and the regressors in the columns of the design matrix \(\mathbf X\): \(s(t_n)\), a column of ones, \(t_n-\bar t_k\), and the mains cosines and sines. Least squares minimises \(|\mathbf y-\mathbf X\boldsymbol\alpha|^2\) over the coefficients \(\boldsymbol\alpha\), which gives \(\hat{\boldsymbol\alpha}=(\mathbf X^{\mathsf T}\mathbf X)^{-1}\mathbf X^{\mathsf T}\mathbf y\). The half-step is its first element, picked out by \(\mathbf e_1=(1,0,0,\dots)^{\mathsf T}\):</p>
+        <div class="eq">\[ c_k=\mathbf e_1^{\mathsf T}(\mathbf X^{\mathsf T}\mathbf X)^{-1}\mathbf X^{\mathsf T}\,\mathbf y=\sum_nw_n\,y_n . \]</div>
+        <p>The weights \(w_n\) depend only on the reading times, not on the data, so \(c_k\) is the output of a fixed linear filter. Because \((\mathbf X^{\mathsf T}\mathbf X)^{-1}\mathbf X^{\mathsf T}\mathbf X\) is the identity matrix, the weights satisfy</p>
+        <div class="eq">\[ \sum_nw_n\,s(t_n)=1,\qquad \sum_nw_n=0,\qquad \sum_nw_n\,(t_n-\bar t_k)=0,\qquad \sum_nw_n\,e^{-2\pi if_\ell t_n}=0 . \]</div>
+        <p>The first says that \(c_k\) measures the step without bias. The next two say \(W(0)=0\) and \(W'(0)=0\): the fit cannot see a constant offset or a linear drift, and \(|W(f)|^2\) rises only as \(f^4\) from zero. This is what keeps the 1/f rise of the readings out of the result. The last says that \(W\) has zeros at the mains lines.</p>
+        <p><b>Its noise.</b> For a stationary sequence with autocorrelation \(R_y\), the variance of a weighted sum is \(\sum_n\sum_mw_nw_mR_y(t_n-t_m)\). Writing \(R_y\) as the Fourier transform of \(S_y\) (fact 1) turns the double sum into \(|W(f)|^2\), which gives \(\sigma_c^2=\int_0^{f_s/2}S_y|W|^2df\). For white readings of variance \(\sigma^2\) this reduces to \(\sigma^2\sum_nw_n^2\). Roughly, \(w_n\approx\pm1/M\) for the \(M=f_sT_m=153\) readings of a period, so \(\sigma_c\approx\sigma/\sqrt M\). Since \(|W|^2\) peaks near \(1/T_m\) and its odd harmonics, in practice \(\sigma_c\) is set by \(S_y\) around 1.25 Hz.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Combining the periods into K <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>Each period gives \(c_k=K\,a_k\,\delta I_{\rm code}+\text{noise}_k\), with noise of variance \(\sigma_c^2\). Because \(W\) suppresses slow fluctuations, the noise of different periods is close to independent. Minimise \(\sum_k(c_k-Ka_k\delta I_{\rm code})^2\) over \(K\) by setting its derivative to zero:</p>
+        <div class="eq">\[ \sum_ka_k\,\big(c_k-\hat Ka_k\delta I_{\rm code}\big)=0\ \Rightarrow\ \hat K=\frac{\sum_kc_ka_k}{\delta I_{\rm code}\sum_ka_k^2},\qquad {\rm var}\,\hat K=\frac{\sum_ka_k^2\,\sigma_c^2}{\delta I_{\rm code}^2\big(\sum_ka_k^2\big)^2}=\frac{\sigma_c^2}{\delta I_{\rm code}^2\sum_ka_k^2}. \]</div>
+        <p><b>Worked example.</b> Ten minutes at \(T_m=0.8\) s is 750 periods, or ten blocks of 75: 0, 4, 8, 16, 0, 4, 8, 16, 0, 4 codes. Then \(\sum a_k^2=75\times688=51\,600\), whose square root is 227, and \(\sigma_K=0.27\ {\rm Hz}/(0.0458\ \mu{\rm A}\times227)=0.026\) Hz/µA.</p>
+        <p>Periods weigh in as \(a_k^2\): in each pass the 16-code block carries 256/336 = 76 % of the information. The zero-step blocks carry none about \(K\), but their \(c_k\) should scatter around zero by \(\sigma_c\), which checks the fit. Averaging \(c_k/(a_k\delta I_{\rm code})\) block by block shows whether the response is linear in the step (see the box after next).</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Finding the square wave, and why the threshold is 30 <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>A ±1 square wave of period \(T_m\) has the Fourier series</p>
+        <div class="eq">\[ s(t)=\frac4\pi\Big[\sin\omega t+\tfrac13\sin3\omega t+\tfrac15\sin5\omega t+\dots\Big],\qquad\omega=\frac{2\pi}{T_m}, \]</div>
+        <p>so a frequency step of half-height \(h\) puts a sinusoid of amplitude \((4/\pi)h\) at \(1/T_m\). The blocks change \(h\) but not the phase, so over the record the fundamental averages to \(Y_1=(4/\pi)\,\bar a\,K\,\delta I_{\rm code}\).</p>
+        <p>The one-sided periodogram of \(N\) readings is \(\hat S(f)=\frac{2}{Nf_s}\big|\sum_ny_ne^{-2\pi i f t_n}\big|^2\). A sinusoid of amplitude \(Y_1\) at \(f=1/T_m\) gives \(|\sum|=NY_1/2\), so \(\hat S=T_{\rm rec}Y_1^2/2\) with \(T_{\rm rec}=N/f_s\): all its power, \(Y_1^2/2\), lands in one bin of width \(1/T_{\rm rec}\). Noise makes \(\hat S\) scatter around \(S_y\). Requiring the peak to stand 30 times above the noise,</p>
+        <div class="eq">\[ \frac{T_{\rm rec}Y_1^2}{2S_y}\ge30\quad\Longrightarrow\quad Y_1\ge\sqrt{\frac{60\,S_y}{T_{\rm rec}}}, \]</div>
+        <p>which, with \(Y_1\) from above, is \(K_{\min}\). For 20 minutes, \(S_y(1.25\ {\rm Hz})\approx(0.255\ {\rm Hz})^2\)/Hz and \(\bar a=7\), so \(Y_1\ge0.057\) Hz and \(K_{\min}=0.057/(1.27\times7\times0.0458)=0.14\) Hz/µA.</p>
+        <p><b>Why so high a threshold.</b> In noise alone, each periodogram value is \(S_y\) times an exponential random variable (fact 6), which exceeds 30 with probability \(e^{-30}\approx10^{-13}\). The search covers ±4 % of 1.25 Hz, about a hundred independent frequencies for a 20-minute record, so noise never passes. A false detection would be costly: the alignment and fit that follow would return a confident but meaningless \(K\). The price is that finding the modulation needs a coupling about eight times \(\sigma_K\). Once the modulation is found, the fit uses everything known about it and is far more precise.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Aligning the schedule and fixing the sign <span class="tag">method</span></summary>
+      <div class="body">
+        <p>The log starts at an arbitrary point of the firmware's schedule. With the \(c_k\) of every period in hand, the script tries every offset \(j\) of the repeating block order (4 × 75 = 300 of them), fits \(K\) for each, and keeps the offset with the smallest residual \(\sum_k(c_k-\hat K_ja_{k+j}\delta I_{\rm code})^2\). Periods more than five robust standard deviations off (the hold before the first period, lost lock) are set aside. Because the blocks have different steps, only the right offset fits.</p>
+        <p>The sign needs one more piece of information. The periodogram gives the square wave's timing but not its polarity, so either half of each period could be the high one. The firmware starts every block on the high half. With the right choice, the first and last periods of each block are clean steps; with the wrong one, each straddles two blocks and misfits. The script compares \(\chi^2\) of those boundary periods for the two choices, and calls the sign resolved when they differ by more than 9 (three standard deviations).</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>Large steps and the curve of D(x) <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>The light shift follows the dispersion curve \(D(x)\), not a straight line. A current step of \(\pm a\) codes moves the laser, sitting at \(x_0\), by \(\pm x_a\) half-widths, with \(x_a=a\,\delta I_{\rm code}|d\nu/dI|/\Gamma_{\rm opt}\). The measured half-step is half the difference of \(D\) at the two ends, while \(K\) is defined by the slope at the centre. Their ratio is the linearity shown on the test tab:</p>
+        <div class="eq">\[ \frac{D(x_0+x_a)-D(x_0-x_a)}{2x_aD'(x_0)}\ \xrightarrow{\ x_0=0\ }\ \frac{D(x_a)}{x_a}=\frac{1}{1+x_a^2}. \]</div>
+        <p>±16 codes is ±0.73 µA, or ±98 MHz, so \(x_a=0.33\) and the step comes out 10 % below linear. ±64 codes gives \(x_a=1.31\) and 63 % below: past \(|x|=1\) the dispersion curve turns over. Comparing the response per code across the blocks shows this curvature directly.</p>
+      </div>
+    </details>
+
+    <details class="derive">
+      <summary>From K to the light shift <span class="tag">derivation</span></summary>
+      <div class="body">
+        <p>At \(x=0\), the wavelength bracket of step 6 keeps only \(\partial f_{LS}/\partial\nu=2A_{LS}/\Gamma_{\rm opt}\), and the amplitude paths add only about 0.05 Hz/µA. So \(|K|\approx|d\nu/dI|\cdot2A_{LS}/\Gamma_{\rm opt}\), and</p>
+        <div class="eq">\[ A_{LS}\approx\frac{|K|\,\Gamma_{\rm opt}}{2\,|d\nu/dI|}=|K|\times\frac{300\ {\rm MHz}}{2\times134\ {\rm MHz}/\mu{\rm A}}=|K|\times1.12\ \mu{\rm A}. \]</div>
+        <p>Off line centre the slope \(D'(x)\) is smaller than at \(x=0\), so the same \(K\) needs a larger \(A_{LS}\): the value is a lower bound.</p>
+        <p><b>Mapping \(K\) across the line.</b> \(K\) follows \(D'(x)=(1-x^2)/(1+x^2)^2\). It is largest at the light-shift zero (\(x=0\)), falls through zero one half-width either side (\(x=\pm1\)), where the light shift itself peaks, and has the opposite sign beyond. Repeating the run at several laser temperatures therefore locates the light-shift zero at the set point of largest \(|K|\), and the sign changes at \(\pm\Gamma_{\rm opt}\) from it. The largest \(|K|\) then gives \(A_{LS}\) without assuming \(x\).</p>
+      </div>
+    </details>
 
     <h2>Parameters and where they come from</h2>
     <div class="tblwrap"><table id="tbl-params"></table></div>
@@ -997,7 +1490,7 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
         { id: "b", name: "Alternative: " + nm[alt], x: F, y: F.map((f) => dI(f, Object.assign({}, P, { interp: alt })) * 1e9), color: "var(--meas)", width: 1.5 }
       ], bands: [{ x0: P.hpf, x1: P.lpf, label: "band-pass" }], vlines: [{ x: fL, label: "f₀ 14.57 kHz", row: 1 }], yfmt: (v) => fmt(v, 3) + " nA/√Hz" });
       ex.innerHTML = `<h3>The measured spectrum is a voltage; the model needs a current.</h3>
-        <p>The MFLI saw ${fmt(OPM.logInterp(LZ.f, LZ.a, 1) * 1e6, 3)} µV/√Hz at 1 Hz on a ${fmt(P.Vdc, 4)} V level. If that voltage tracks the current (a resistive load, ${fmt(P.Vdc / P.I0, 3)} Ω at I₀), δI(1 Hz) = ${fmt(dI(1, Object.assign({}, P, { interp: "sense" })) * 1e9, 3)} nA/√Hz. If it is the VCSEL's own terminal voltage, divide by r_d = ${fmt(op.rd, 3)} Ω instead: ${fmt(dI(1, Object.assign({}, P, { interp: "anode" })) * 1e9, 3)} nA/√Hz, 11× more.</p>
+        <p>The MFLI saw ${fmt(OPM.logInterp(LZ.f, LZ.a, 1) * 1e6, 3)} µV/√Hz at 1 Hz on a ${fmt(P.Vdc, 4)} V level. If that voltage tracks the current (a resistive load, ${fmt(P.Vdc / P.I0, 3)} Ω at I₀), δI(1 Hz) = ${fmt(dI(1, Object.assign({}, P, { interp: "sense" })) * 1e9, 3)} nA/√Hz. If it is the VCSEL's own terminal voltage, divide by r_d = ${fmt(op.rd, 3)} Ω instead: ${fmt(dI(1, Object.assign({}, P, { interp: "anode" })) * 1e9, 3)} nA/√Hz, ${fmt(P.Vdc / (P.I0 * op.rd), 2)}× more.</p>
         <p>Both readings fit the 1.76 V level: it is the datasheet forward voltage near 1 mA, and it is 1.36 mA into 1.3 kΩ. The anode reading is hard to square with the data. That much noise at 40–160 kHz would make each 5-ms reading scatter by 0.45 Hz even at full modulation depth; the readings scatter by at most 0.19 Hz. Switch the reading in the rail to see it.</p>`;
     }
     if (stage === 1) {
@@ -1407,6 +1900,20 @@ pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; back
     ];
     document.getElementById("tbl-params").innerHTML = "<thead><tr><th>Parameter</th><th style='text-align:left'>Default</th><th style='text-align:left'>Source</th></tr></thead><tbody>" + rows.map((r) => `<tr><td class="txt">${r[0]}</td><td class="txt num">${r[1]}</td><td class="txt">${r[2]}</td></tr>`).join("") + "</tbody>";
   }
+
+  // index of every symbol defined in the maths tab, in order of first definition
+  (function buildSymbolIndex() {
+    const seen = new Set(), rows = [];
+    document.querySelectorAll("#pane-math dl.sym").forEach((dl) => {
+      dl.querySelectorAll("dt").forEach((dt) => {
+        const key = dt.textContent.trim();
+        if (seen.has(key)) return;
+        seen.add(key);
+        rows.push(`<tr><td class="txt">${dt.innerHTML}</td><td class="txt">${dt.nextElementSibling.innerHTML}</td><td class="num">${dl.dataset.step}</td></tr>`);
+      });
+    });
+    document.getElementById("sym-index").innerHTML = "<thead><tr><th>Symbol</th><th style='text-align:left'>Meaning</th><th>Step</th></tr></thead><tbody>" + rows.join("") + "</tbody>";
+  })();
 
   // ---------------- tabs ----------------
   let active = "budget";

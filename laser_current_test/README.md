@@ -60,7 +60,7 @@ python3 laser_current_modulation_test.py analyze sl4680.csv sl4700.csv sl4720.cs
     --label "SL 4680" --label "SL 4700" --label "SL 4720" --out k_vs_temperature
 ```
 
-A sign change of K between set points places the light-shift zero, and the slope gives the peak light shift A_LS. Those are the two numbers the noise model has to assume.
+K follows the slope of the dispersion curve: it is largest where the light shift crosses zero, and changes sign one optical half-width either side, where the light shift itself peaks. The set point with the largest |K| therefore marks the light-shift zero, and that |K| gives the peak light shift, A_LS = |K|·Γ_opt / (2|dν/dI|). Those are the two numbers the noise model has to assume.
 
 ## Dry run
 
