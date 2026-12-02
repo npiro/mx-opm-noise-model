@@ -1,0 +1,1440 @@
+<meta charset="utf-8">
+<title>Mx Frequency-Noise Budget</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  svg: { fontCache: 'global' },
+  options: { enableMenu: false },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async id="MathJax-script"></script>
+<style>
+/* Layout: lab bench, companion to the loop-phase-pulling page. Tabs across the top; a sticky parameter rail beside the live figures; the derivation in one reading column. */
+:root {
+  --bg: #f2f5f8;
+  --surface: #ffffff;
+  --ink: #13202c;
+  --muted: #586877;
+  --line: #d5dde5;
+  --grid: #e8edf1;
+  --tint: #e7eff8;
+  --accent: #1d5fa6;
+  /* series, fixed order (validated categorical palette) */
+  --s1: #2a78d6;  /* laser current */
+  --s2: #eb6834;  /* ambient field */
+  --s3: #1baf7a;  /* comparator + timer jitter */
+  --s4: #eda100;  /* coil drivers */
+  --s5: #e87ba4;  /* in-loop additive noise (Leeson) */
+  --s6: #008300;  /* laser intrinsic FM */
+  --meas: #8a98a6;
+  --good: #0ca30c; --warn: #b87a00; --crit: #d03b3b;
+  --f-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1318; --surface: #151d24; --ink: #e2e9ef; --muted: #93a2b0; --line: #2a3742; --grid: #1c262f; --tint: #16263a; --accent: #6fa9ec;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --meas: #6b7a88;
+    --good: #0ca30c; --warn: #e0a020; --crit: #e66767;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1318; --surface: #151d24; --ink: #e2e9ef; --muted: #93a2b0; --line: #2a3742; --grid: #1c262f; --tint: #16263a; --accent: #6fa9ec;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --meas: #6b7a88;
+  --good: #0ca30c; --warn: #e0a020; --crit: #e66767;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
+.wrap {
+  max-width: 1320px; margin: 0 auto;
+  padding-block: 36px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px;
+}
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(30px, 4.2vw, 44px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 24px; font-weight: 700; }
+h3 { font-size: 17px; font-weight: 500; }
+p { margin: 0; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--f-mono); font-size: 0.92em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 17px; color: var(--muted); max-width: 72ch; }
+header { display: grid; gap: 12px; }
+.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+/* Findings */
+.answers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.answer { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 16px 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.answer .q { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.answer h3 { font-size: 19px; font-weight: 700; }
+.answer p { font-size: 14px; }
+@media (max-width: 1100px) { .answers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .answers { grid-template-columns: 1fr; } }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tab { font: inherit; font-size: 14.5px; font-weight: 500; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 10px 14px 9px; cursor: pointer; margin-bottom: -1px; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* Bench */
+.bench { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 980px) { .bench { grid-template-columns: 1fr; } }
+.rail {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px);
+  max-height: calc(100vh - 24px); overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 16px; display: grid; gap: 14px; min-width: 0;
+}
+@media (max-width: 980px) { .rail { position: static; max-height: none; } }
+.rail details { border-top: 1px solid var(--line); padding-top: 12px; }
+.rail details > summary { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+.rail details > summary::after { content: "+"; }
+.rail details[open] > summary::after { content: "–"; }
+.rail details > summary::-webkit-details-marker { display: none; }
+.rail .grp { display: grid; gap: 13px; margin-top: 10px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 500; }
+.ctl output { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ctl .hint { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 2px 0; }
+select { font: inherit; font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { font: inherit; font-size: 13px; font-weight: 500; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink); }
+.status { font-size: 12px; color: var(--muted); min-height: 1.4em; }
+
+.stage { display: grid; gap: 18px; min-width: 0; }
+.pane { display: grid; gap: 18px; min-width: 0; }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 12px; display: grid; gap: 8px; min-width: 0; }
+figcaption { display: grid; gap: 3px; }
+figcaption .t { font-family: var(--f-display); font-size: 16px; font-weight: 500; }
+figcaption .d { font-size: 13px; color: var(--muted); max-width: 90ch; }
+.figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+@media (max-width: 760px) { .figs { grid-template-columns: 1fr; } }
+.figbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+
+/* plots */
+.plot { position: relative; min-width: 0; }
+.plot svg { display: block; width: 100%; overflow: visible; }
+.plot .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+.lg { font: inherit; font-size: 12.5px; color: var(--ink); background: none; border: 0; padding: 2px 0; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.lg[aria-pressed="false"] { color: var(--muted); opacity: 0.55; }
+.lg .sw { width: 16px; height: 0; border-top-width: 2px; border-top-style: solid; display: inline-block; }
+.lg .sw.dot { width: 8px; height: 8px; border-radius: 50%; border: 0; }
+.plot .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,0.12); z-index: 5; min-width: 150px; }
+.plot .tip .tx { font-family: var(--f-mono); color: var(--muted); margin-bottom: 3px; }
+.plot .tip .row { display: flex; gap: 8px; justify-content: space-between; }
+.plot .tip .row span:first-child { display: inline-flex; align-items: center; gap: 5px; }
+.plot .tip .row .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.plot .tip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.ax text { font-family: var(--f-mono); font-size: 10.5px; fill: var(--muted); }
+.axl { font-family: var(--f-body); font-size: 12px; fill: var(--muted); }
+.annot { font-family: var(--f-mono); font-size: 10px; fill: var(--muted); }
+
+/* numbers strip */
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.kv { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.kv .k { font-size: 12px; color: var(--muted); }
+.kv .v { font-family: var(--f-mono); font-size: 16px; font-variant-numeric: tabular-nums; }
+.kv .s { font-size: 11.5px; color: var(--muted); }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-family: var(--f-mono); font-size: 11.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.ok { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--crit); }
+
+/* tables */
+.tblwrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
+td.num, td .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 600; }
+tr.meas td { color: var(--muted); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+td.txt { white-space: normal; text-align: left; }
+
+/* chain */
+.chain { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; align-items: stretch; }
+.node { position: relative; font: inherit; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-right: 18px; cursor: pointer; color: var(--ink); display: grid; gap: 4px; align-content: start; min-width: 0; }
+.node:last-child { margin-right: 0; }
+.node:not(:last-child)::after { content: ""; position: absolute; right: -15px; top: 50%; width: 12px; height: 12px; border-top: 2px solid var(--muted); border-right: 2px solid var(--muted); transform: translateY(-50%) rotate(45deg) scale(0.7); }
+.node[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--tint); }
+.node .n { font-family: var(--f-mono); font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.node .h { font-family: var(--f-display); font-size: 15.5px; font-weight: 500; line-height: 1.2; }
+.node .c { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
+@media (max-width: 1180px) { .chain { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; } .node:nth-child(3)::after { display: none; } }
+@media (max-width: 620px) { .chain { grid-template-columns: 1fr; } .node { margin-right: 0; } .node::after { display: none; } }
+.detail { display: grid; gap: 16px; }
+.explain { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 10px; }
+.explain p, .explain li { font-size: 14px; max-width: 86ch; }
+.explain ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.bars { display: grid; gap: 9px; }
+.bar { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) 64px; grid-template-areas: "lab lab" "track v"; column-gap: 10px; row-gap: 3px; font-size: 13px; }
+.bar .lab { grid-area: lab; }
+.bar .track { grid-area: track; position: relative; height: 12px; background: var(--grid); border-radius: 0 4px 4px 0; }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s1); border-radius: 0 4px 4px 0; }
+.bar .fill.am { background: var(--meas); }
+.bar .v { grid-area: v; font-family: var(--f-mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.bars .need { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--crit); }
+.barscale { display: grid; grid-template-columns: minmax(0, 1fr) 64px; column-gap: 10px; font-family: var(--f-mono); font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+.barscale .ticks { position: relative; height: 14px; }
+.barscale .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.barscale .ticks span:first-child { transform: none; }
+.barscale .u { text-align: right; }
+@media (max-width: 1250px) { .detail .figs { grid-template-columns: 1fr; } }
+
+/* readout scope */
+.scope svg { display: block; width: 100%; }
+.ctlrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .ctlrow { grid-template-columns: 1fr; } }
+
+/* prose */
+.prose { max-width: 900px; display: grid; gap: 14px; }
+.prose h2 { margin-top: 18px; }
+.prose h3 { margin-top: 6px; }
+.prose p, .prose li { font-size: 15.5px; }
+.prose ul, .prose ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.prose .eq { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.note { background: var(--tint); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+footer { font-size: 12.5px; color: var(--muted); display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+/* laser-current test */
+.explain ol { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+.explain h4 { margin: 0; font-size: 14px; font-weight: 600; }
+pre.code { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; overflow-x: auto; margin: 6px 0 0; max-width: 86ch; }
+.ctlrow .btnrow .btn { font-size: 12px; padding: 4px 8px; }
+.report img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
+.dl { display: flex; flex-wrap: wrap; gap: 8px; }
+.dl a { font-size: 13px; text-decoration: none; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.dl a:hover { border-color: var(--accent); }
+.strip3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .strip3 { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">MatterDecoders · Mx-OPM · self-oscillating loop at 14.57 kHz · ⁸⁷Rb</div>
+    <h1>Mx Frequency-Noise Budget</h1>
+    <p class="lede">A noise model of the frequency readings: from the laser driver, through the VCSEL and the atoms, around the self-oscillating loop, into the comparator and the timer. It is compared live against the 5-minute log of 5 October 2026. Every slider re-runs the model.</p>
+  </header>
+
+  <section class="answers" aria-label="Findings">
+    <article class="answer">
+      <div class="q">Is the loop above threshold?</div>
+      <h3>Yes, it oscillates</h3>
+      <p>The floor near 90 Hz (0.019 Hz/√Hz) is far too quiet for filtered noise. Below threshold the readings would carry white FM of about 3·Γ<sub>cl</sub>, so matching the floor needs Γ<sub>cl</sub> ≈ 0.1 mHz: loop gain held at threshold to about one part in 10⁶.</p>
+    </article>
+    <article class="answer">
+      <div class="q">Is laser amplitude noise the 1/f rise?</div>
+      <h3>Not through amplitude</h3>
+      <p>At 1 Hz the data need about <span class="num" id="f-kneed">21</span> Hz per µA of laser current. The amplitude-only paths give about <span class="num" id="f-kam">0.05</span> Hz/µA. The same current moves the VCSEL wavelength by about 134 MHz/µA, and through the light shift that path is strong enough.</p>
+    </article>
+    <article class="answer">
+      <div class="q">What the spectrum is made of</div>
+      <h3>A field-like f<sup>−0.73</sup> term</h3>
+      <p>Best fit: 44 pT/√Hz at 1 Hz, falling as f<sup>−0.73</sup>, with comparator jitter of about 2 pT/√Hz on top above 50 Hz. With the driver spectrum of 19 November, laser wavelength noise can supply at most about 40 % of the power at 10 Hz and 13 % at 1 Hz before it overshoots near 17 Hz.</p>
+    </article>
+    <article class="answer">
+      <div class="q">How to settle it</div>
+      <h3>Modulate the laser current</h3>
+      <p>A test mode in the ATtiny firmware switches the laser current by up to ±16 codes (±0.73 µA) and a script reads the response from the frequency log. The best-estimate model predicts about 5 Hz/µA. If the measured coupling is near <span class="num" id="f-kneed2">25</span> Hz/µA, the laser explains the rise. The <a href="#test">Laser-current test</a> tab plans the run.</p>
+    </article>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" id="t-budget" data-tab="budget" aria-selected="true">Noise budget</button>
+    <button class="tab" role="tab" id="t-chain" data-tab="chain" aria-selected="false">How noise converts</button>
+    <button class="tab" role="tab" id="t-readout" data-tab="readout" aria-selected="false">Comparator and timer</button>
+    <button class="tab" role="tab" id="t-test" data-tab="test" aria-selected="false">Laser-current test</button>
+    <button class="tab" role="tab" id="t-data" data-tab="data" aria-selected="false">Measured data</button>
+    <button class="tab" role="tab" id="t-math" data-tab="math" aria-selected="false">Mathematics</button>
+  </nav>
+
+  <div class="bench" id="bench">
+    <aside class="rail" id="rail" aria-label="Model parameters">
+      <div class="grp" style="margin-top:0">
+        <div class="eyebrow">Scenario</div>
+        <div class="btnrow" id="presets">
+          <button class="btn" data-preset="best" aria-pressed="true">Best estimate</button>
+          <button class="btn" data-preset="field" aria-pressed="false">Field only</button>
+          <button class="btn" data-preset="laser" aria-pressed="false">Laser only</button>
+        </div>
+        <div class="ctl">
+          <span class="hint">Fit these to the measured spectrum:</span>
+          <div class="btnrow">
+            <label class="chk"><input type="checkbox" id="fit-ALS" checked> A<sub>LS</sub></label>
+            <label class="chk"><input type="checkbox" id="fit-m"> m</label>
+            <label class="chk"><input type="checkbox" id="fit-b1" checked> b₁</label>
+            <label class="chk"><input type="checkbox" id="fit-beta" checked> β</label>
+            <label class="chk"><input type="checkbox" id="fit-kI"> k<sub>I</sub></label>
+          </div>
+          <div class="btnrow"><button class="btn primary" id="fitbtn">Fit to data</button><button class="btn" id="resetbtn">Reset</button></div>
+          <div class="status" id="fitstatus" role="status"></div>
+        </div>
+      </div>
+      <div id="ctls"></div>
+    </aside>
+
+    <main class="stage">
+      <!-- BUDGET -->
+      <section class="pane" id="pane-budget" role="tabpanel" aria-labelledby="t-budget">
+        <figure>
+          <div class="figbar">
+            <figcaption><span class="t">Frequency-noise spectrum of the readings: measured and modelled</span>
+              <span class="d">Grey: Welch spectrum of the 57 619 readings; dots: robust (median) level per band. Lines: model contributions after the readout's gate and sampling. Click a legend entry to hide it.</span></figcaption>
+            <div class="btnrow" role="group" aria-label="Units">
+              <button class="btn" data-unit="hz" aria-pressed="true">Hz/√Hz</button>
+              <button class="btn" data-unit="pt" aria-pressed="false">pT/√Hz</button>
+            </div>
+          </div>
+          <div id="p-budget"></div>
+        </figure>
+        <div class="strip" id="strip"></div>
+        <figure>
+          <figcaption><span class="t">Budget at three frequencies</span><span class="d">ASD of each contribution and its share of the model's power. The last row is the measured robust level.</span></figcaption>
+          <div class="tblwrap"><table id="tbl-budget"></table></div>
+        </figure>
+      </section>
+
+      <!-- CHAIN -->
+      <section class="pane" id="pane-chain" role="tabpanel" aria-labelledby="t-chain" hidden>
+        <div class="chain" id="chain"></div>
+        <div class="detail" id="detail"></div>
+      </section>
+
+      <!-- READOUT -->
+      <section class="pane" id="pane-readout" role="tabpanel" aria-labelledby="t-readout" hidden>
+        <figure class="scope">
+          <figcaption><span class="t">One rising edge at the comparator</span>
+            <span class="d">The trigger fires where the signal crosses the upper hysteresis level, θ<sub>h</sub> after the zero crossing. Additive noise smears that instant; a change of amplitude moves it. Amplitudes are exaggerated so the shift is visible; the numbers below use the model's own values.</span></figcaption>
+          <div class="ctlrow">
+            <div class="ctl"><label for="sc-vh"><span>Hysteresis level V<sub>h</sub>/A</span><output id="o-sc-vh"></output></label><input type="range" id="sc-vh" min="0" max="0.8" step="0.01" value="0.3"></div>
+            <div class="ctl"><label for="sc-da"><span>Amplitude change δA/A</span><output id="o-sc-da"></output></label><input type="range" id="sc-da" min="0" max="0.4" step="0.01" value="0.2"></div>
+            <div class="ctl"><label for="sc-sn"><span>Noise σ<sub>n</sub>/A</span><output id="o-sc-sn"></output></label><input type="range" id="sc-sn" min="0" max="0.2" step="0.005" value="0.06"></div>
+          </div>
+          <div id="scope"></div>
+          <div class="strip" id="scope-nums"></div>
+        </figure>
+        <figure>
+          <figcaption><span class="t">How each readout samples the oscillation</span><span class="d">Schematic, not to scale. Ticks are rising edges; shaded spans are what one reading measures.</span></figcaption>
+          <div id="gates"></div>
+        </figure>
+        <div class="figs">
+          <figure>
+            <figcaption><span class="t">Gate transfer |H(f)|²</span><span class="d">A reading is the mean frequency over its gate τ: H = sin(πfτ)/(πfτ). Noise above the reading Nyquist folds back into the band.</span></figcaption>
+            <div id="p-gate"></div>
+          </figure>
+          <figure>
+            <figcaption><span class="t">Same physics, three readouts</span><span class="d">Model total for the current parameters, read by each method. The bench counter is what wrote the data file.</span></figcaption>
+            <div id="p-modes"></div>
+          </figure>
+        </div>
+      </section>
+
+      <!-- TEST -->
+      <section class="pane" id="pane-test" role="tabpanel" aria-labelledby="t-test" hidden>
+        <div class="explain">
+          <h3>Measure the coupling directly: K = ∂f/∂I</h3>
+          <p>The ATtiny switches the laser current in a square wave: set point + a for half a period, set point − a for the other half. Every minute a steps through 0, a/4, a/2 and the largest step. The frequency log then carries a square wave of ±K·a. The script fits it period by period and returns K: the hertz per microampere through all six paths together, with its sign. This one number tells whether laser current noise can make the 1/f rise.</p>
+          <p>Choose a coupling and a test design below to see what a run would record and how precisely it pins K down. The quick-pick buttons take the model's K from the rail, so moving A<sub>LS</sub> or the detuning there moves them.</p>
+        </div>
+
+        <figure>
+          <figcaption><span class="t">Plan a run</span><span class="d">Noise is the measured 5 October spectrum, scaled by the last slider. Each period is fitted with a step plus an offset and a slope, as the script does; the 50 Hz line is fitted out there and left out here.</span></figcaption>
+          <div class="ctlrow">
+            <div class="ctl">
+              <label for="tk-K"><span>Coupling |K|</span><output id="o-tk-K"></output></label>
+              <input type="range" id="tk-K" min="0" max="1000" step="1">
+              <div class="btnrow" id="tk-presets" role="group" aria-label="Coupling presets"></div>
+            </div>
+            <div class="ctl">
+              <label for="tk-amax"><span>Largest step a</span><output id="o-tk-amax"></output></label>
+              <select id="tk-amax">
+                <option value="4">±4 codes</option>
+                <option value="8">±8 codes</option>
+                <option value="16" selected>±16 codes (default)</option>
+                <option value="32">±32 codes</option>
+                <option value="64">±64 codes (limit)</option>
+              </select>
+              <span class="hint" id="tk-amps-hint"></span>
+            </div>
+            <div class="ctl">
+              <label for="tk-period"><span>Modulation period</span><output id="o-tk-period"></output></label>
+              <input type="range" id="tk-period" min="200" max="3200" step="100" value="800">
+              <span class="hint" id="tk-period-hint"></span>
+            </div>
+            <div class="ctl">
+              <label for="tk-min"><span>Record length</span><output id="o-tk-min"></output></label>
+              <input type="range" id="tk-min" min="2" max="60" step="1" value="10">
+              <span class="hint">The script needs at least one pass through all four blocks.</span>
+            </div>
+            <div class="ctl">
+              <label for="tk-noise"><span>Noise, × 5 October level</span><output id="o-tk-noise"></output></label>
+              <input type="range" id="tk-noise" min="0" max="1000" step="1">
+              <span class="hint">1× is the log of 5 October.</span>
+            </div>
+            <div class="ctl">
+              <span class="hint">The readings and per-period fits below are one random draw of that noise.</span>
+              <div class="btnrow"><button class="btn" id="tk-reseed">New noise draw</button></div>
+            </div>
+          </div>
+          <div class="strip strip3" id="test-strip"></div>
+          <p class="note" id="tk-verdict" role="status"></p>
+        </figure>
+
+        <div class="figs">
+          <figure>
+            <figcaption><span class="t">Four periods of the largest block</span><span class="d">What the frequency log looks like. Shaded: current high. Dots: readings at 191.7 /s with the 5 October noise; line: the response K·δI alone.</span></figcaption>
+            <div id="p-test-zoom"></div>
+          </figure>
+          <figure>
+            <figcaption><span class="t">The step fitted in every period, over the whole run</span><span class="d">Dots: one least-squares step per period. Line: K × the scheduled step. The script fits K to all of them together and checks that the blocks scale linearly.</span></figcaption>
+            <div id="p-test-run"></div>
+          </figure>
+        </div>
+
+        <figure>
+          <figcaption><span class="t">What each outcome would look like</span><span class="d">For the design above. "Per period" is the half-step over the noise of one period's fit; "whole run" is K over its uncertainty. The last two columns are the share of the measured noise power that laser current noise would then explain, with the driver voltage read as the rail says.</span></figcaption>
+          <div class="tblwrap"><table id="tbl-test"></table></div>
+        </figure>
+
+        <figure>
+          <figcaption><span class="t">What the measured K implies for the noise budget</span><span class="d">K times the laser current noise from the 19 November driver measurement, for both readings of that measurement, against the measured robust level. Where a line reaches the dots, laser current alone accounts for the noise there.</span></figcaption>
+          <div id="p-test-imp"></div>
+        </figure>
+
+        <div class="explain">
+          <h3>Running it</h3>
+          <ol>
+            <li><h4>Build the test firmware</h4>
+              <p>In <code>MICROCHIP MCU FIRMWARE/PID_MCU_PP1.X/config.h</code> turn the ramp and the scan off and the test on, then build and flash as usual (<code>./build-flash.sh</code>). The firmware refuses to build if anything else also writes the laser current. Settings for the design above:</p>
+              <pre class="code" id="tk-config"></pre>
+              <p><code>LOOP_DELAY_MS</code> 300 keeps the temperature loops' integral gain per second close to the usual build: without the ramp a control pass shrinks from about 340 ms to about 55 ms.</p></li>
+            <li><h4>Check that the modulation is on</h4>
+              <p>A log without modulation also comes back "not found", which says nothing. With the Mx oscillating, look at V_PD2 (laser monitor) AC-coupled on a scope: in the largest block it shows a <span id="tk-vpd"></span> square wave at <span id="tk-fmod"></span>.</p></li>
+            <li><h4>Record the frequency</h4>
+              <p>Bench counter (one reading per line, as on 5 October) or the STM32 stream (<code>Time_s,Frequency_Hz</code>). Record for <span id="tk-rec"></span> or more, starting at least 20 s after the ATtiny resets. Periods recorded before the modulation starts, or with lost lock, are found and dropped.</p></li>
+            <li><h4>Analyse</h4>
+              <pre class="code" id="tk-cmd"></pre>
+              <p>The script writes a PNG and a JSON report beside the log. It prints the period it found (and so the ATtiny clock error), K with its error and sign (positive: frequency rises with current), the response of each block, and the share of the 5 October noise at 1 Hz and 10 Hz that this K explains. If the square wave is not found it prints the smallest K the record could have revealed instead. Repeating the run at three or four laser temperatures maps K across the absorption line; a sign change locates the light-shift zero.</p></li>
+          </ol>
+          <div class="dl">
+            <a href="https://github.com/npiro/mx-opm-noise-model/blob/main/laser_current_test/laser_current_modulation_test.py" target="_blank" rel="noopener">Analysis script (.py, numpy + matplotlib) ↗</a>
+            <a href="https://github.com/npiro/mx-opm-noise-model/blob/main/laser_current_test/README.md" target="_blank" rel="noopener">Run guide (README.md) ↗</a>
+          </div>
+        </div>
+
+        <figure class="report">
+          <figcaption><span class="t">The script's report for three simulated runs</span><span class="d">Simulated logs with the 5 October noise, the 50 Hz line, an ATtiny clock error and an arbitrary start, analysed together: K = +5.3 (counter, 10 min), −26 (2 kS/s stream starting before the modulation) and 0.054 Hz/µA (20 min). The first two come back as +5.31 ± 0.03 and −25.92 ± 0.04; the last is not found and reported as K &lt; 0.14 Hz/µA.</span></figcaption>
+          <img src="laser_current_test/example_simulated_report.png" alt="Four-panel report from the analysis script for three simulated runs: the square-wave response over six periods, the step fitted in every period against the schedule, the response against step size, and the noise each K explains against the measured spectrum." loading="lazy">
+        </figure>
+      </section>
+    </main>
+  </div>
+
+  <!-- DATA -->
+  <section class="pane" id="pane-data" role="tabpanel" aria-labelledby="t-data" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="figs">
+      <figure>
+        <figcaption><span class="t">Five minutes of readings, 1-second means</span><span class="d">Offset from the mean frequency. 1 Hz is 143 pT.</span></figcaption>
+        <div id="p-ts"></div>
+      </figure>
+      <figure>
+        <figcaption><span class="t">The first second, every reading</span><span class="d">The ±8 Hz ripple is the 50 Hz mains field, sampled at 191.7 readings per second.</span></figcaption>
+        <div id="p-raw"></div>
+      </figure>
+    </div>
+    <figure>
+      <figcaption><span class="t">Spectrum of the readings with its lines</span><span class="d">Hann window, 50 % overlap, linear detrend; 32 768-point segments below 0.6 Hz and 4 096-point segments above. Mains harmonics above the 95.8 Hz Nyquist fold back to the marked positions (labelled source→position, in Hz).</span></figcaption>
+      <div id="p-spec"></div>
+    </figure>
+    <div class="figs">
+      <figure>
+        <figcaption><span class="t">Lines in the spectrum</span><span class="d">RMS in the readings, after the gate. Field units at 6.996 Hz/nT.</span></figcaption>
+        <div class="tblwrap"><table id="tbl-lines"></table></div>
+      </figure>
+      <figure>
+        <figcaption><span class="t">Threshold test</span><span class="d">Dots: simulated readings of filtered noise below threshold (complex Ornstein–Uhlenbeck envelope, 73-cycle gate). The measured floor crosses the trend at a closed-loop linewidth near 10⁻⁴ Hz.</span></figcaption>
+        <div id="p-thr"></div>
+      </figure>
+    </div>
+    <div class="explain">
+      <h3>What the file is, and what had to be inferred</h3>
+      <ul>
+        <li><b>Reading rate.</b> The file has no time stamps. The strongest line sits at 0.260864 cycles per reading. Taking it as the 50 Hz mains field gives f<sub>s</sub> = 191.67 readings/s, a 300.6 s record, mains harmonics at 150, 250 and 100 Hz folding to 41.7, 58.3 and 91.7 Hz (all present), and two more line pairs at 3.0/6.0 Hz and 21.5/23.0 Hz. The other aliases, f<sub>s</sub> = 50/(n ± 0.2609) Hz, give no such consistent picture.</li>
+        <li><b>Gate.</b> The number format and the file name match a bench counter's data log rather than the board's USB stream. A 5 ms gate (≈73 cycles) with ≈0.2 ms dead time fits the 5.22 ms spacing; it is a parameter in the rail. Below about 30 Hz the conclusions do not depend on it.</li>
+        <li><b>Field scale.</b> f = 14 574.80 Hz is |B| = 2.0834 µT for ⁸⁷Rb F = 2 (6.9958 Hz/nT), far below the 80 kHz the band-pass and phase shifter were designed for.</li>
+        <li><b>Lines not modelled.</b> 50 Hz and its aliases are the mains field. The 3.0/6.0 Hz and 21.5/23.0 Hz pairs repeat like firmware activity; the ATtiny control pass (≈340 ms with its laser-current ramp enabled, ≈3 Hz) is one candidate worth checking.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- MATH -->
+  <section class="pane prose" id="pane-math" role="tabpanel" aria-labelledby="t-math" hidden>
+    <p class="lede">The model in ten steps, and the test that measures its key coupling in an eleventh. Spectra are one-sided: S for power spectral density, √S for amplitude spectral density. Frequencies are in hertz, including the linewidths Γ (half-widths at half maximum).</p>
+
+    <h2>1. What one reading measures</h2>
+    <p>A reciprocal counter counts \(N\) rising edges and times them. With the oscillator phase \(\Phi(t)=2\pi f_0t+\varphi(t)\) and a timing error \(e\) on each edge,</p>
+    <div class="eq">\[ y_k=\frac{N_k}{t_k^{\rm stop}-t_k^{\rm start}}\approx f_0+\frac{1}{\tau}\int_{t_k}^{t_k+\tau}\delta\nu(t)\,dt-\frac{f_0}{\tau}\big(e_k^{\rm stop}-e_k^{\rm start}\big),\qquad \delta\nu=\frac{\dot\varphi}{2\pi}. \]</div>
+    <p>The first term is a boxcar average of the instantaneous frequency, so it multiplies the spectrum by \(\mathrm{sinc}^2(\pi f\tau)\). Sampling at \(f_s\) folds everything above \(f_s/2\) back into the band:</p>
+    <div class="eq">\[ S_y(f)=\sum_{n\ge0}\Big[S_\nu(nf_s+f)\,\mathrm{sinc}^2\!\big(\pi(nf_s+f)\tau\big)+S_\nu(nf_s-f)\,\mathrm{sinc}^2\!\big(\pi(nf_s-f)\tau\big)\Big]+S_{\rm read}(f), \]</div>
+    <p>where the \(n=0\) bracket keeps only its first term.</p>
+    <p>With independent start and stop edges of rms jitter \(\sigma_e\), the timing term is white:</p>
+    <div class="eq">\[ \sigma_y=\sqrt2\,\frac{f_0\,\sigma_e}{\tau},\qquad S_{\rm read}=\frac{2\sigma_y^2}{f_s}. \]</div>
+    <p>For the on-board TDC7200, \(\tau=1/f_0\) (one period per reading), so \(\sigma_y=\sqrt2 f_0^2\sigma_e\), about 10 Hz per reading for 34 ns of jitter. If every edge is time-stamped without gaps, consecutive periods share an edge, the errors difference, and the timing term falls to</p>
+    <div class="eq">\[ S_{\rm read}(f)=f_0^4\,\frac{2\sigma_e^2}{f_s}\,4\sin^2\!\frac{\pi f}{f_s},\qquad f_s=f_0. \]</div>
+    <p><b>Reading rate of this file.</b> The 50 Hz line sits at 0.260864 cycles per reading, so \(f_s=50/0.260864=191.67\) Hz. The gate is taken as \(\tau=5\) ms.</p>
+
+    <h2>2. Where the loop oscillates</h2>
+    <p>Near resonance the transverse spin response is \(\chi(f)\propto[\Gamma_2+i(f-f_L)]^{-1}\). The loop closes where the atoms supply the phase the electronics miss by \(\varepsilon\):</p>
+    <div class="eq">\[ \arctan\frac{f_0-f_L}{\Gamma_2}=\varepsilon\quad\Longrightarrow\quad f_0=f_L+f_{LS}+\Gamma_2\tan\varepsilon . \]</div>
+    <p>Linearised, any change of field, light shift, linewidth or loop phase moves the reading:</p>
+    <div class="eq">\[ \delta f_0=\delta f_L+\delta f_{LS}+\tan\varepsilon\,\delta\Gamma_2+\Gamma_{\rm eff}\,\delta\varepsilon,\qquad \Gamma_{\rm eff}=\frac{\Gamma_2}{\cos^2\varepsilon}. \]</div>
+    <p>The field and light-shift terms act on the precession directly. The linewidth and loop-phase terms act through the loop, which settles with \(H_{\rm loop}(f)=1/(1+if/\Gamma_{\rm eff})\). The amplitude grows while \(g\cos\varepsilon>\Gamma_2\) (loop gain \(g\)); the amplifier's limiting then holds it there.</p>
+
+    <h2>3. Noise added inside the loop (Leeson)</h2>
+    <p>Noise added at the photodiode with one-sided density \(N_0\), relative to a signal of peak amplitude \(A\), gives white phase noise \(S_{\varphi,\rm add}=2N_0/A^2\). Inside the resonator bandwidth the loop integrates it:</p>
+    <div class="eq">\[ S_\varphi(f)=S_{\varphi,\rm add}\Big(1+\frac{\Gamma_{\rm eff}^2}{f^2}\Big)\quad\Longrightarrow\quad S_\nu(f)=S_{\varphi,\rm add}\big(\Gamma_{\rm eff}^2+f^2\big). \]</div>
+    <p>The \(\Gamma_{\rm eff}^2\) term is a white frequency floor. Written in field units it is the familiar Mx limit, \(\delta B=\Gamma_{\rm eff}\sqrt2\,r/(\gamma m)\). The \(f^2\) term is white phase noise; it shows up as edge jitter (step 7). In relative units, with modulation depth \(m=A/\text{DC}\),</p>
+    <div class="eq">\[ \frac{N_0}{A^2}=\frac{r^2}{m^2},\qquad r^2=\Big(\frac{\partial\ln A}{\partial I}\Big)^2\delta I^2(f_0)+{\rm RIN}^2+\Big(\frac{\partial\ln T}{\partial\nu}\Big)^2\frac{\Delta\nu_L}{\pi}+\frac{2e}{I_{pd}}+\frac{4kT/R_f}{I_{pd}^2}. \]</div>
+
+    <h2>4. From the driver measurement to the laser</h2>
+    <p>The measured quantity is a voltage spectrum \(\delta V(f)\) with \(V_{DC}=1.761\) V. Two readings of it are possible:</p>
+    <div class="eq">\[ \delta I=\frac{I_0}{V_{DC}}\,\delta V\ \ \text{(voltage proportional to current)},\qquad \delta I=\frac{\delta V}{r_d}\ \ \text{(voltage across the VCSEL)} . \]</div>
+    <p>\(V_{DC}\) equals both the VCSEL forward voltage and \(I_0\) times a 1.3 kΩ load, so the data cannot decide. The anode reading gives 11× more current noise, and at 40–160 kHz that much light noise would scatter the counter readings by 1.3 Hz at \(m=0.35\), and still 0.45 Hz at \(m=1\), against the 0.19 Hz measured. The model defaults to the first reading. The datasheet curves (85 °C), digitised at \(I_0=1.36\) mA (firmware set point 29 696 of 32 767 = 1.5 mA), give the amplitude and wavelength responses:</p>
+    <div class="eq">\[ \frac{\delta P}{P}=\frac{\eta}{P_0}\,\delta I,\qquad \eta=\frac{dP}{dI}=0.243\ {\rm W/A},\quad P_0=139\ \mu{\rm W},\quad r_d=141\ \Omega, \]</div>
+    <div class="eq">\[ \frac{d\nu}{dI}=-\frac{c}{\lambda^2}\,{\rm TC}_\lambda\,R_{th}\,\big(V_0+I_0r_d-\eta\big)=-\frac{c}{\lambda^2}\cdot0.055\,\tfrac{\rm nm}{\rm K}\cdot3\,\tfrac{\rm K}{\rm mW}\cdot1.71\,\tfrac{\rm mW}{\rm mA}\approx-134\ {\rm GHz/mA}. \]</div>
+    <p>The bracket is the dissipated power per unit current, which heats the cavity; \(R_{th}\) is the only assumed number here.</p>
+
+    <h2>5. What the atoms do with power and wavelength</h2>
+    <p>One effective optical line of half-width \(\Gamma_{\rm opt}\), detuning \(x=\Delta/\Gamma_{\rm opt}\), absorption \(L=1/(1+x^2)\) and dispersion \(D=x/(1+x^2)\):</p>
+    <div class="eq">\[ f_{LS}=A_{LS}\,\frac{P}{P_0}\,2D(x):\qquad \frac{\partial f_{LS}}{\partial\ln P}=2A_{LS}D,\qquad \frac{\partial f_{LS}}{\partial\nu}=\frac{2A_{LS}}{\Gamma_{\rm opt}}\,\frac{1-x^2}{(1+x^2)^2}, \]</div>
+    <div class="eq">\[ R\propto P\,L(x):\quad \delta\Gamma_2=\Gamma_P\Big(\frac{\delta P}{P}-\frac{2x}{1+x^2}\frac{\delta\nu}{\Gamma_{\rm opt}}\Big),\qquad T=e^{-{\rm OD}\,L(x)}:\quad \frac{\partial\ln T}{\partial\nu}=\frac{\rm OD}{\Gamma_{\rm opt}}\,\frac{2x}{(1+x^2)^2}. \]</div>
+    <p>\(A_{LS}\) is the largest vector light shift along \(\mathbf B\) at the operating power (reached at \(|x|=1\)), \(\Gamma_P\) the pump-broadened part of \(\Gamma_2\). The signal amplitude follows the transmitted power, \(\delta\ln A=(\eta/P_0)\,\delta I+(\partial\ln T/\partial\nu)(d\nu/dI)\,\delta I\).</p>
+
+    <h2>6. One coefficient: hertz per microampere</h2>
+    <p>Collecting steps 2, 4 and 5, slow current noise moves the reading by \(K\,\delta I\), with six paths:</p>
+    <div class="eq">\[ K=\underbrace{\frac{\eta}{P_0}\Big[2A_{LS}D+\Gamma_P\tan\varepsilon+\Gamma_{\rm eff}k_{AM}\Big]}_{\text{amplitude paths}}+\underbrace{\frac{d\nu}{dI}\Big[\frac{\partial f_{LS}}{\partial\nu}-\Gamma_P\tan\varepsilon\,\frac{2x}{(1+x^2)\Gamma_{\rm opt}}+\Gamma_{\rm eff}k_{AM}\frac{\partial\ln T}{\partial\nu}\Big]}_{\text{wavelength paths}} \]</div>
+    <div class="eq">\[ S_{\nu,\rm laser}(f)=\Big|K_{\rm direct}+K_{\rm loop}H_{\rm loop}(f)\Big|^2\delta I^2(f)+f^2\tan^2\theta_h\Big(\frac{\partial\ln A}{\partial I}\Big)^2\delta I^2(f). \]</div>
+    <p>\(k_{AM}\) is the electronics' phase change per unit relative amplitude change, and the last term is the comparator hysteresis of step 7. The paths add coherently because one current drives them all.</p>
+    <p class="note"><b>Why amplitude loses.</b> One microampere changes the power by \(\eta/P_0=0.17\,\%\), but moves the laser by 134 MHz, 0.45 of the optical half-width. Every atomic response is a function of \(P\,L(x)\) or \(P\,D(x)\), so the wavelength lever is \((|d\nu/dI|/\Gamma_{\rm opt})/(\eta/P_0)\approx255\) times longer. At line centre the power-to-light-shift path vanishes altogether (\(D(0)=0\)), while the wavelength-to-light-shift slope is largest.</p>
+
+    <h2>7. The comparator</h2>
+    <p>The trigger fires at the noisy signal's crossing. Its rms phase error comes from all the noise that passes the filters in front of it, referred to the signal at \(f_0\):</p>
+    <div class="eq">\[ \sigma_\varphi^2=\frac{N_0B_{\rm eff}}{A^2}=\frac{S_{\varphi,\rm add}}{2}B_{\rm eff},\qquad B_{\rm eff}=\frac{\int_0^\infty|H(f)|^2df}{|H(f_0)|^2},\qquad \sigma_e^2=\Big(\frac{\sigma_\varphi}{2\pi f_0}\Big)^2+\sigma_{\rm timer}^2, \]</div>
+    <div class="eq">\[ |H(f)|^2=\left[\frac{(f/f_{hp})^2}{1+(f/f_{hp})^2}\cdot\frac{1}{1+(f/f_{lp})^2}\right]^{n}\frac{1}{1+(f/f_{amp})^2}. \]</div>
+    <p>Two 41 kHz / 159 kHz RC sections (before U19 and before U20) and U19's 35 kHz closed-loop bandwidth give \(B_{\rm eff}\approx0.73\) MHz at 14.57 kHz: the high-passes cut the signal by 9× while passing 40–160 kHz noise. With hysteresis the trigger fires at \(A\sin\theta_h=V_h\), so an amplitude change moves it:</p>
+    <div class="eq">\[ \delta\theta_h=-\tan\theta_h\,\delta\ln A\quad\Longrightarrow\quad S_{\nu,h}(f)=f^2\tan^2\theta_h\,S_{\delta\ln A}(f). \]</div>
+    <p>A constant trigger delay cancels between start and stop; only its rate of change reaches the reading, hence the factor \(f^2\).</p>
+
+    <h2>8. Magnetic field</h2>
+    <div class="eq">\[ S_\nu^{\rm field}(f)=\gamma^2\Big[b_1^2\Big(\frac{1\ {\rm Hz}}{f}\Big)^{2\beta}+b_w^2+\big(k_c\,p\,i_c(f)\big)^2\Big],\qquad \gamma=6.9958\ {\rm Hz/nT}. \]</div>
+    <p>\(i_c\) is the coil-driver current noise from the board's SPICE analysis (29 pA/√Hz at 10 Hz with the coarse filter in, 4.1 nA/√Hz bypassed), \(k_c\) the coil constant (6 fT/pA on X and Y) and \(p\) its projection on \(\mathbf B\).</p>
+
+    <h2>9. Below threshold</h2>
+    <p>Below threshold the loop is a narrow filter of its own noise. Its envelope is a complex Ornstein–Uhlenbeck process, \(dz=-2\pi\Gamma_{cl}z\,dt+dW\), and each reading is \(\Delta\arg z/(2\pi\tau)\). Simulated with a 73-cycle gate, this gives white frequency noise \(h_0\approx(2\text{–}4)\,\Gamma_{cl}\); the phase slips when \(|z|\) passes near zero raise it above the pure-diffusion value \(2\Gamma_{cl}/\pi\). The measured floor is \(h_0\lesssim0.019^2=3.6\times10^{-4}\ {\rm Hz^2/Hz}\), so \(\Gamma_{cl}\lesssim1.2\times10^{-4}\) Hz. With \(\Gamma_2\approx150\) Hz that needs \(1-g/g_{th}\lesssim10^{-6}\), which a free-running analog loop cannot hold for five minutes. The loop is oscillating.</p>
+
+    <h2>10. Fitting and limits</h2>
+    <ul>
+      <li>The fit minimises the rms of \(\ln(\text{model}/\text{measured})\) over the robust band levels (median × 1/ln 2), by Nelder–Mead in log parameters. Lines are not modelled.</li>
+      <li>\(A_{LS}\) and the field term \(b_1,\beta\) are nearly degenerate: a pure field law with \(\beta=0.73\) fits as well as any mix. The driver spectrum is flatter than the readings between 10 and 90 Hz, which caps the laser's share; that cap is the only firm statement about the laser here.</li>
+      <li>The driver noise was measured on 19 November and the readings on 5 October. A simultaneous measurement, or a direct current-modulation test, would remove this assumption.</li>
+      <li>One Lorentzian optical line stands in for the Doppler-broadened F = 2 → F′ = 1, 2 pair. The zero of the light shift then need not coincide with the absorption maximum, so \(x\) is best read as the distance from the light-shift zero.</li>
+      <li>The laser-heater driver and cell temperature are not included. They act below about 0.3 Hz, where the model lacks driver data and extrapolates.</li>
+    </ul>
+
+    <h2>11. The laser-current test</h2>
+    <p>The firmware drives \(I(t)=I_0+a_k\,\delta I_{\rm code}\,s(t)\), with \(s=\pm1\) the square wave of period \(T_m\), \(\delta I_{\rm code}=1.5\ {\rm mA}/32768=45.8\) nA and \(a_k\) the step of the block that period \(k\) falls in. The readings in period \(k\) are fitted with</p>
+    <div class="eq">\[ y_n=c_k\,s(t_n)+b_0+b_1\,(t_n-t_k)\;\big[+\textstyle\sum_\ell\alpha_\ell\cos2\pi f_\ell t_n+\beta_\ell\sin2\pi f_\ell t_n\big], \]</div>
+    <p>the bracket being the mains lines. The offset and slope take out the slow drift. The fitted step is a linear filter of the readings, \(c_k=\sum_n w_ny_n\) with \(w\) the first row of \((A^{\mathsf T}A)^{-1}A^{\mathsf T}\), so its scatter follows from the spectrum of the readings:</p>
+    <div class="eq">\[ \sigma_c^2=\int_0^{f_s/2}S_y(f)\,\Big|\sum_nw_n\,e^{-2\pi i f t_n}\Big|^2df\ \approx\ (0.27\ {\rm Hz})^2\quad\text{for }T_m=0.8\text{ s and the 5 October spectrum.} \]</div>
+    <p>With \(c_k=K\,a_k\,\delta I_{\rm code}\), the least-squares coupling and its error are</p>
+    <div class="eq">\[ \hat K=\frac{\sum_kc_k\,a_k}{\delta I_{\rm code}\sum_ka_k^2},\qquad \sigma_K=\frac{\sigma_c}{\delta I_{\rm code}\sqrt{\sum_ka_k^2}}. \]</div>
+    <p>Before fitting, the script has to find the square wave, whose period is off by the ATtiny's oscillator error (up to about 2 %). It searches the periodogram near \(1/T_m\) and calls the modulation found when the peak stands 30 times above the mean noise power. The fundamental of a square wave of mean step \(\bar a\) has amplitude \((4/\pi)\,\bar a\,K\,\delta I_{\rm code}\), and over a record of length \(T\) its periodogram peak stands \(T A^2/(2S_y)\) above the noise, so the smallest coupling a run can find is</p>
+    <div class="eq">\[ K_{\min}=\frac{\sqrt{60\,S_y(1/T_m)/T}}{(4/\pi)\,\bar a\,\delta I_{\rm code}}\ \approx\ 0.14\ {\rm Hz/\mu A}\quad\text{for 20 minutes.} \]</div>
+    <p>The edge time is then refined by maximising the matched response, and the schedule's alignment and sign come from comparing the fitted steps with every cyclic shift of the block order (\(\chi^2\) at the block boundaries). If all of \(K\) is the light shift near line centre (step 6 with \(x=0\)), the equivalent peak light shift is</p>
+    <div class="eq">\[ A_{LS}=\frac{|K|\,\Gamma_{\rm opt}}{2\,|d\nu/dI|}\ \approx\ 1.1\ {\rm Hz}\ \text{per}\ {\rm Hz/\mu A}. \]</div>
+
+    <h2>Parameters and where they come from</h2>
+    <div class="tblwrap"><table id="tbl-params"></table></div>
+  </section>
+
+  <footer>
+    <div>Inputs: DataLogA_20261005_114543.csv (57 619 readings); laser_power_2kSa_ASD and laser_power_938kSa_ASD (MFLI scope FFT, 19 Nov 2026); OSRAM OLI0608V.A1-795-E datasheet (V–I and P–I digitised); board doc (filters, U19, coil-driver SPICE noise); STM32 and ATtiny firmware (TDC7200 mode 2, laser set point).</div>
+    <div>Model code: model.js beside this page; the same functions produced the presets. Test: <a href="https://github.com/npiro/mx-opm-noise-model/blob/main/laser_current_test/laser_current_modulation_test.py" target="_blank" rel="noopener">laser_current_modulation_test.py</a> and the <code>ENABLE_CURRENT_MOD</code> option of the ATtiny firmware (PID_MCU_PP1.X).</div>
+  </footer>
+</div>
+
+<script src="model.js"></script>
+<script>
+(async function () {
+  "use strict";
+  const OPM = window.OPM;
+  let D;
+  try { D = await fetch("data.json").then((r) => r.json()); }
+  catch (e) { document.querySelector(".stage").insertAdjacentHTML("afterbegin", '<p class="note">The data file did not load. Reload the page to try again.</p>'); return; }
+
+  const LZ = { f: D.laser.map((r) => r[0]), a: D.laser.map((r) => r[1]) };
+  const DS = D.datasheet;
+  const BINS = D.meas_bins;                 // [f, robust ASD, mean ASD]
+  const GAM = 6.9958e-3;                    // Hz per pT
+  const SUBSIM = D.subthreshold_sim;
+
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const PRESETS = D.presets;
+  PRESETS.field.ALS = 0.01;
+  let P = Object.assign(clone(OPM.DEFAULTS), PRESETS.best);
+  let preset = "best";
+  let unit = "hz";
+
+  // ---------------- formatting ----------------
+  const SUPS = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+  const sup = (n) => String(n).split("").map((c) => SUPS[c] || c).join("");
+  function fmt(v, n = 3) {
+    if (v === undefined || v === null || !isFinite(v)) return "–";
+    if (v === 0) return "0";
+    const a = Math.abs(v);
+    if (a >= 1e-3 && a < 1e5) {
+      const s = Number(v.toPrecision(n));
+      return a >= 1e4 ? s.toLocaleString("en-US").replace(/,/g, " ") : String(s);
+    }
+    const e = Math.floor(Math.log10(a)); const mnt = v / Math.pow(10, e);
+    return mnt.toFixed(Math.max(0, n - 1)) + "×10" + sup(e);
+  }
+  const pct = (v) => (v >= 99.5 ? "100" : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(1) : "<0.1") + " %";
+  function tickLabel(v) {
+    const e = Math.round(Math.log10(v));
+    if (Math.abs(v - Math.pow(10, e)) / v < 1e-6) {
+      if (e >= 6) return "10" + sup(e);
+      if (e >= 3) return Math.pow(10, e - 3) + "k";
+      if (e >= -3) return String(Number(Math.pow(10, e).toPrecision(1)));
+      return "10" + sup(e);
+    }
+    if (v >= 1000) return (v / 1000) + "k";
+    return String(Number(v.toPrecision(2)));
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // ---------------- plotting ----------------
+  class Plot {
+    constructor(host, cfg) {
+      this.host = typeof host === "string" ? document.getElementById(host) : host;
+      this.cfg = Object.assign({ height: 300, series: [], hidden: {} }, cfg);
+      this.host.classList.add("plot");
+      this.host.innerHTML = '<div class="legend"></div><div class="svgbox"></div><div class="tip" hidden></div>';
+      this.leg = this.host.querySelector(".legend"); this.box = this.host.querySelector(".svgbox"); this.tip = this.host.querySelector(".tip");
+      let raf = 0; this.ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => this.render()); });
+      this.ro.observe(this.host);
+    }
+    set(cfg) { Object.assign(this.cfg, cfg); this.render(); }
+    render() {
+      const c = this.cfg, W = Math.max(260, this.box.clientWidth || this.host.clientWidth || 600);
+      if (!this.host.offsetParent) return;           // hidden tab: render on show
+      const H = c.height, m = Object.assign({ l: 58, r: 14, t: 12, b: 40 }, c.margin || {});
+      const vis = c.series.filter((s) => !c.hidden[s.id]);
+      // ranges
+      const xs = [], ys = [];
+      for (const s of vis) for (let i = 0; i < s.x.length; i++) { const x = s.x[i], y = s.y[i]; if (isFinite(x) && isFinite(y) && (!c.xlog || x > 0) && (!c.ylog || y > 0)) { xs.push(x); ys.push(y); } }
+      if (!xs.length) { xs.push(c.xlog ? 1 : 0, 10); ys.push(c.ylog ? 1 : 0, 10); }
+      let [x0, x1] = c.xr || [Math.min(...xs), Math.max(...xs)];
+      let [y0, y1] = c.yr || [Math.min(...ys), Math.max(...ys)];
+      if (!c.yr && c.ylog) { y0 = Math.pow(10, Math.floor(Math.log10(y0) * 2) / 2); y1 = Math.pow(10, Math.ceil(Math.log10(y1) * 2) / 2); }
+      if (!c.yr && !c.ylog) { const pad = (y1 - y0) * 0.08 || 1; y0 -= pad; y1 += pad; if (c.yzero) y0 = Math.min(0, y0); }
+      if (c.ymin !== undefined) y0 = Math.max(y0, c.ymin);
+      const pw = W - m.l - m.r, ph = H - m.t - m.b;
+      const lx0 = c.xlog ? Math.log10(x0) : x0, lx1 = c.xlog ? Math.log10(x1) : x1;
+      const ly0 = c.ylog ? Math.log10(y0) : y0, ly1 = c.ylog ? Math.log10(y1) : y1;
+      const X = (v) => m.l + ((c.xlog ? Math.log10(v) : v) - lx0) / (lx1 - lx0) * pw;
+      const Y = (v) => m.t + ph - ((c.ylog ? Math.log10(v) : v) - ly0) / (ly1 - ly0) * ph;
+      this.X = X; this.Y = Y; this.m = m; this.pw = pw; this.ph = ph; this.x0 = x0; this.x1 = x1; this.lx0 = lx0; this.lx1 = lx1;
+      let g = "";
+      // grid + ticks
+      const ticks = (lo, hi, log) => {
+        const out = [];
+        if (log) {
+          const a = Math.floor(Math.log10(lo)), b = Math.ceil(Math.log10(hi)), dec = Math.log10(hi / lo);
+          for (let e = a; e <= b; e++) for (let k = 1; k <= 9; k++) { const v = k * Math.pow(10, e); if (v >= lo * 0.999 && v <= hi * 1.001) out.push({ v, major: k === 1, label: k === 1 || (dec < 1.6 && (k === 2 || k === 5)) }); }
+        } else {
+          const span = hi - lo, raw = span / 6, mag = Math.pow(10, Math.floor(Math.log10(raw))); const st = [1, 2, 2.5, 5, 10].map((q) => q * mag).find((q) => span / q <= 7);
+          for (let v = Math.ceil(lo / st) * st; v <= hi + st * 1e-6; v += st) out.push({ v: Math.abs(v) < st * 1e-9 ? 0 : v, major: true, label: true });
+        }
+        return out;
+      };
+      const xt = ticks(x0, x1, c.xlog), yt = ticks(y0, y1, c.ylog);
+      const lab = (v, log, f) => f ? f(v) : (log ? tickLabel(v) : String(Number(v.toPrecision(4))));
+      for (const t of yt) { const y = Y(t.v); g += `<line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" style="stroke:var(--grid);stroke-width:${t.major ? 1 : 0.6}"/>`; if (t.label) g += `<text x="${m.l - 6}" y="${y + 3.5}" text-anchor="end">${lab(t.v, c.ylog, c.ytick)}</text>`; }
+      for (const t of xt) { const x = X(t.v); g += `<line y1="${m.t}" y2="${m.t + ph}" x1="${x}" x2="${x}" style="stroke:var(--grid);stroke-width:${t.major ? 1 : 0.6}"/>`; if (t.label) g += `<text x="${x}" y="${m.t + ph + 15}" text-anchor="middle">${lab(t.v, c.xlog, c.xtick)}</text>`; }
+      g += `<line x1="${m.l}" x2="${m.l + pw}" y1="${m.t + ph}" y2="${m.t + ph}" style="stroke:var(--muted);stroke-width:0.8"/>`;
+      let body = "";
+      // bands
+      for (const b of c.bands || []) { const a = X(Math.max(b.x0, x0)), z = X(Math.min(b.x1, x1)); if (z > a) body += `<rect x="${a}" y="${m.t}" width="${z - a}" height="${ph}" style="fill:var(--tint);opacity:0.8"/>` + (b.label ? `<text class="annot" x="${a + 4}" y="${m.t + 11}">${esc(b.label)}</text>` : ""); }
+      // vertical and horizontal markers
+      for (const v of c.vlines || []) { if (v.x < x0 || v.x > x1) continue; const x = X(v.x); body += `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t + ph}" style="stroke:${v.color || "var(--muted)"};stroke-width:1;opacity:0.8"/>`; if (v.label) { const yy = m.t + 10 + (v.row || 0) * 11; const anchor = x > m.l + pw * 0.8 ? "end" : "start"; body += `<text class="annot" x="${x + (anchor === "end" ? -4 : 4)}" y="${yy}" text-anchor="${anchor}">${esc(v.label)}</text>`; } }
+      for (const h of c.hlines || []) { if (h.y < Math.min(y0, y1) || h.y > Math.max(y0, y1)) continue; const y = Y(h.y); body += `<line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" style="stroke:${h.color || "var(--muted)"};stroke-width:1;opacity:0.85"/>`; if (h.label) body += `<text class="annot" x="${m.l + pw - 4}" y="${y - 4}" text-anchor="end">${esc(h.label)}</text>`; }
+      // series
+      const clipId = "c" + Math.random().toString(36).slice(2, 8);
+      body += `<defs><clipPath id="${clipId}"><rect x="${m.l}" y="${m.t - 2}" width="${pw}" height="${ph + 4}"/></clipPath></defs><g clip-path="url(#${clipId})">`;
+      for (const s of vis) {
+        if (s.dots) {
+          for (let i = 0; i < s.x.length; i++) { const x = s.x[i], y = s.y[i]; if (!(isFinite(x) && isFinite(y)) || (c.ylog && y <= 0) || (c.xlog && x <= 0)) continue; body += `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="${s.r || 3}" style="fill:${s.color};stroke:var(--surface);stroke-width:1.2"/>`; }
+        } else {
+          let d = "", pen = false;
+          for (let i = 0; i < s.x.length; i++) { const x = s.x[i], y = s.y[i]; if (!(isFinite(x) && isFinite(y)) || (c.ylog && y <= 0) || (c.xlog && x <= 0)) { pen = false; continue; } d += (pen ? "L" : "M") + X(x).toFixed(1) + " " + Y(y).toFixed(1); pen = true; }
+          body += `<path d="${d}" style="fill:none;stroke:${s.color};stroke-width:${s.width || 2};stroke-linejoin:round;stroke-linecap:round;opacity:${s.opacity || 1}${s.dash ? ";stroke-dasharray:" + s.dash : ""}"/>`;
+        }
+      }
+      for (const p of c.points || []) { if (p.x < x0 || p.x > x1) continue; body += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.r || 5}" style="fill:${p.color || "var(--ink)"};stroke:var(--surface);stroke-width:2"/>` + (p.label ? `<text class="annot" x="${X(p.x) + 8}" y="${Y(p.y) - 7}" style="fill:var(--ink)">${esc(p.label)}</text>` : ""); }
+      body += "</g>";
+      for (const t of c.texts || []) { if (t.x < x0 || t.x > x1) continue; body += `<text class="annot" x="${X(t.x) + (t.dx || 0)}" y="${Y(t.y) + (t.dy || 0)}" text-anchor="${t.anchor || "middle"}">${esc(t.text)}</text>`; }
+      const axl = `<text class="axl" x="${m.l + pw / 2}" y="${H - 5}" text-anchor="middle">${esc(c.xlabel || "")}</text><text class="axl" transform="translate(13 ${m.t + ph / 2}) rotate(-90)" text-anchor="middle">${esc(c.ylabel || "")}</text>`;
+      const hov = `<g class="hov" style="display:none"><line class="hx" y1="${m.t}" y2="${m.t + ph}" style="stroke:var(--muted);stroke-width:1"/></g><rect class="ov" x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" style="fill:transparent"/>`;
+      this.box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(c.aria || c.ylabel || "chart")}"><g class="ax">${g}</g>${body}${axl}${hov}</svg>`;
+      // legend
+      const legSeries = c.series.filter((s) => s.legend !== false);
+      if (legSeries.length > 1) {
+        this.leg.innerHTML = legSeries.map((s) => `<button class="lg" data-id="${s.id}" aria-pressed="${!c.hidden[s.id]}"><span class="sw${s.dots ? " dot" : ""}" style="${s.dots ? "background:" + s.color : "border-top-color:" + s.color}"></span>${esc(s.name)}</button>`).join("");
+        this.leg.querySelectorAll(".lg").forEach((b) => b.addEventListener("click", () => { const id = b.dataset.id; c.hidden[id] = !c.hidden[id]; this.render(); }));
+      } else this.leg.innerHTML = "";
+      this.bindHover(vis);
+    }
+    bindHover(vis) {
+      const c = this.cfg; if (c.hover === false) return;
+      const svg = this.box.querySelector("svg"), ov = svg.querySelector(".ov"), hov = svg.querySelector(".hov"), hx = svg.querySelector(".hx");
+      const hs = vis.filter((s) => s.hover !== false);
+      const dots = hs.map((s) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "circle"); e.setAttribute("r", "4"); e.setAttribute("style", `fill:${s.color};stroke:var(--surface);stroke-width:2`); hov.appendChild(e); return e; });
+      const near = (arr, v) => { let lo = 0, hi = arr.length - 1; if (v <= arr[0]) return 0; if (v >= arr[hi]) return hi; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (arr[mid] <= v) lo = mid; else hi = mid; } return (v - arr[lo] < arr[hi] - v) ? lo : hi; };
+      const move = (ev) => {
+        const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * (svg.viewBox.baseVal.width / r.width);
+        const t = (sx - this.m.l) / this.pw; if (t < 0 || t > 1) { hide(); return; }
+        const xv = c.xlog ? Math.pow(10, this.lx0 + t * (this.lx1 - this.lx0)) : this.lx0 + t * (this.lx1 - this.lx0);
+        hov.style.display = ""; hx.setAttribute("x1", sx); hx.setAttribute("x2", sx);
+        let rows = "";
+        hs.forEach((s, j) => {
+          const i = near(s.x, xv); const y = s.y[i];
+          if (!isFinite(y) || (c.ylog && y <= 0) || Math.abs(Math.log10(s.x[i] / xv)) > 0.15 && c.xlog) { dots[j].setAttribute("cx", -99); return; }
+          dots[j].setAttribute("cx", this.X(s.x[i])); dots[j].setAttribute("cy", this.Y(y));
+          rows += `<div class="row"><span><i style="background:${s.color}"></i>${esc(s.name)}</span><span class="v">${(c.yfmt || fmt)(y)}</span></div>`;
+        });
+        this.tip.innerHTML = `<div class="tx">${(c.xfmt || ((v) => fmt(v) + " Hz"))(xv)}</div>${rows}`;
+        this.tip.hidden = false;
+        const hr = this.host.getBoundingClientRect(), tw = this.tip.offsetWidth;
+        let left = ev.clientX - hr.left + 14; if (left + tw > hr.width) left = ev.clientX - hr.left - tw - 14; if (left < 0) left = 4;
+        this.tip.style.left = left + "px"; this.tip.style.top = Math.max(0, ev.clientY - hr.top - 20) + "px";
+      };
+      const hide = () => { hov.style.display = "none"; this.tip.hidden = true; };
+      ov.addEventListener("pointermove", move); ov.addEventListener("pointerleave", hide);
+    }
+  }
+
+  // ---------------- controls ----------------
+  const LOG = (min, max) => ({ log: true, min, max });
+  const CTRL = [
+    { group: "Readout", open: true, items: [
+      { id: "readout", type: "select", label: "How readings are made", options: [["counter", "Bench counter (wrote this file)"], ["tdc", "On-board TDC7200, one period per reading"], ["gapless", "Every edge time-stamped, no gaps"]] },
+      { id: "tauG", label: "Counter gate τ", min: 0.0005, max: 0.0052, step: 0.0001, fmt: (v) => (v * 1e3).toFixed(1) + " ms", hint: "≈ 73 cycles at 5 ms.", show: (p) => p.readout === "counter" },
+      { id: "fsTDC", label: "TDC reading rate", ...LOG(50, 7000), fmt: (v) => fmt(v, 3) + " /s", show: (p) => p.readout === "tdc" },
+      { id: "nSec", type: "select", label: "Filters before the timing edge", options: [["2", "Two RC band-pass sections (board comparator)"], ["1", "One section (V_OUTA)"]], num: true },
+      { id: "sigTDC", label: "Timer single-shot σ", ...LOG(5e-12, 2e-9), fmt: (v) => fmt(v * 1e12, 3) + " ps" }
+    ] },
+    { group: "Laser drive", open: true, items: [
+      { id: "interp", type: "select", label: "Measured voltage is", options: [["sense", "Proportional to current (δI/I = δV/V)"], ["anode", "Across the VCSEL (δI = δV/r_d)"], ["power", "Proportional to power (δP/P = δV/V)"]] },
+      { id: "kI", label: "Scale on current noise k_I", ...LOG(0.01, 10), fmt: (v) => "×" + fmt(v, 2), hint: "1 = as measured on 19 Nov." },
+      { id: "I0", label: "Operating current I₀", min: 0.85e-3, max: 1.5e-3, step: 0.01e-3, fmt: (v) => (v * 1e3).toFixed(2) + " mA" },
+      { id: "Rth", label: "VCSEL thermal resistance", min: 1, max: 6, step: 0.1, fmt: (v) => v.toFixed(1) + " K/mW", hint: "Sets the current tuning dλ/dI." },
+      { id: "linewidth", label: "Intrinsic linewidth", ...LOG(1e6, 1e8), fmt: (v) => fmt(v / 1e6, 2) + " MHz" }
+    ] },
+    { group: "Atoms and loop", open: true, items: [
+      { id: "x", label: "Laser detuning x = Δ/Γ_opt", min: -2, max: 2, step: 0.01, fmt: (v) => v.toFixed(2) },
+      { id: "ALS", label: "Peak light shift A_LS", ...LOG(0.01, 200), fmt: (v) => fmt(v, 3) + " Hz", hint: "Largest shift along B at |x| = 1." },
+      { id: "GamOpt", label: "Optical half-width Γ_opt", ...LOG(100e6, 2e9), fmt: (v) => fmt(v / 1e6, 3) + " MHz" },
+      { id: "OD", label: "Optical depth", ...LOG(0.05, 5), fmt: (v) => fmt(v, 2) },
+      { id: "Gam0", label: "Γ₀, unpumped half-width", ...LOG(5, 500), fmt: (v) => fmt(v, 3) + " Hz" },
+      { id: "GamP", label: "Γ_P, pump broadening", ...LOG(1, 1000), fmt: (v) => fmt(v, 3) + " Hz" },
+      { id: "epsDeg", label: "Loop phase error ε", min: -70, max: 70, step: 1, fmt: (v) => v.toFixed(0) + "°" },
+      { id: "m", label: "Modulation depth m", ...LOG(0.01, 1), fmt: (v) => fmt(v, 2), hint: "PD signal: AC peak / DC." },
+      { id: "kAMPM", label: "Electronics AM→PM k_AM", ...LOG(1e-4, 1), fmt: (v) => fmt(v, 2) + " rad" },
+      { id: "tanTh", label: "Hysteresis tan θ_h", min: 0, max: 1, step: 0.01, fmt: (v) => v.toFixed(2) },
+      { id: "regime", type: "select", label: "Loop regime", options: [["osc", "Oscillating (limit cycle)"], ["sub", "Below threshold (filtered noise)"]] },
+      { id: "GamCl", label: "Closed-loop half-width Γ_cl", ...LOG(1e-5, 10), fmt: (v) => fmt(v, 2) + " Hz", show: (p) => p.regime === "sub" }
+    ] },
+    { group: "Magnetic field", open: false, items: [
+      { id: "b1", label: "Ambient field at 1 Hz b₁", ...LOG(0.01, 300), fmt: (v) => fmt(v, 3) + " pT/√Hz" },
+      { id: "beta", label: "Ambient slope β (ASD ∝ f^−β)", min: 0, max: 2, step: 0.01, fmt: (v) => v.toFixed(2) },
+      { id: "bw", label: "White field floor b_w", ...LOG(0.01, 10), fmt: (v) => fmt(v, 2) + " pT/√Hz" },
+      { id: "coil", type: "select", label: "Coil drivers", options: [["in", "Coarse filter in (normal)"], ["bypass", "Coarse filter bypassed"], ["off", "Not included"]] },
+      { id: "coilK", type: "select", label: "Coil constant", options: [["6", "X or Y, 6 fT/pA"], ["0.7", "Z, 0.7 fT/pA"]], num: true },
+      { id: "coilProj", label: "Projection on B", min: 0, max: 1, step: 0.01, fmt: (v) => v.toFixed(2) }
+    ] }
+  ];
+  const ctlHost = document.getElementById("ctls");
+  const toSlider = (it, v) => it.log ? Math.round(1000 * Math.log(v / it.min) / Math.log(it.max / it.min)) : v;
+  const fromSlider = (it, s) => it.log ? it.min * Math.pow(it.max / it.min, s / 1000) : Number(s);
+  function buildControls() {
+    let h = "";
+    for (const g of CTRL) {
+      h += `<details ${g.open ? "open" : ""}><summary>${g.group}</summary><div class="grp">`;
+      for (const it of g.items) {
+        if (it.type === "select") {
+          h += `<div class="ctl" data-wrap="${it.id}"><label for="c-${it.id}">${it.label}</label><select id="c-${it.id}">${it.options.map((o) => `<option value="${o[0]}">${o[1]}</option>`).join("")}</select></div>`;
+        } else {
+          const mn = it.log ? 0 : it.min, mx = it.log ? 1000 : it.max, st = it.log ? 1 : it.step;
+          h += `<div class="ctl" data-wrap="${it.id}"><label for="c-${it.id}"><span>${it.label}</span><output id="o-${it.id}"></output></label><input type="range" id="c-${it.id}" min="${mn}" max="${mx}" step="${st}">${it.hint ? `<span class="hint">${it.hint}</span>` : ""}</div>`;
+        }
+      }
+      h += "</div></details>";
+    }
+    ctlHost.innerHTML = h;
+    for (const g of CTRL) for (const it of g.items) {
+      const e = document.getElementById("c-" + it.id);
+      e.addEventListener("input", () => {
+        P[it.id] = it.type === "select" ? (it.num ? Number(e.value) : e.value) : fromSlider(it, e.value);
+        setPreset(null); syncOutputs(); schedule();
+      });
+    }
+  }
+  function syncControls() {
+    for (const g of CTRL) for (const it of g.items) {
+      const e = document.getElementById("c-" + it.id);
+      if (it.type === "select") e.value = String(P[it.id]); else e.value = toSlider(it, P[it.id]);
+    }
+    syncOutputs();
+  }
+  function syncOutputs() {
+    for (const g of CTRL) for (const it of g.items) {
+      const wrap = ctlHost.querySelector(`[data-wrap="${it.id}"]`);
+      wrap.hidden = it.show ? !it.show(P) : false;
+      if (it.type !== "select") document.getElementById("o-" + it.id).textContent = it.fmt(P[it.id]);
+    }
+  }
+  function setPreset(name) {
+    preset = name;
+    document.querySelectorAll("#presets .btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === name)));
+  }
+  document.querySelectorAll("#presets .btn").forEach((b) => b.addEventListener("click", () => {
+    const keep = { readout: P.readout, tauG: P.tauG, fsTDC: P.fsTDC };
+    P = Object.assign(clone(OPM.DEFAULTS), PRESETS[b.dataset.preset], keep);
+    setPreset(b.dataset.preset); syncControls(); schedule();
+    document.getElementById("fitstatus").textContent = "";
+  }));
+  document.getElementById("resetbtn").addEventListener("click", () => {
+    P = Object.assign(clone(OPM.DEFAULTS), PRESETS.best); setPreset("best"); syncControls(); schedule();
+    document.getElementById("fitstatus").textContent = "";
+  });
+  document.getElementById("fitbtn").addEventListener("click", () => {
+    const names = ["ALS", "m", "b1", "beta", "kI"].filter((k) => document.getElementById("fit-" + k).checked);
+    const st = document.getElementById("fitstatus");
+    if (!names.length) { st.textContent = "Tick at least one parameter to fit."; return; }
+    if (P.readout !== "counter") { st.textContent = "Switch the readout to the bench counter first: the data were taken with it."; return; }
+    st.textContent = "Fitting…"; const btn = document.getElementById("fitbtn"); btn.disabled = true;
+    setTimeout(() => {
+      const q = clone(P); if (q.ALS < 0.02 && names.includes("ALS")) q.ALS = 1; if (q.b1 < 0.02 && names.includes("b1")) q.b1 = 10;
+      const r = OPM.fit(q, DS, LZ, BINS, names, 0.01, 95, 140);
+      P = r.p; setPreset(null); syncControls(); schedule();
+      st.textContent = "Fitted " + names.join(", ") + ". Typical misfit ×" + Math.exp(r.rms).toFixed(2) + " over 0.01–95 Hz.";
+      btn.disabled = false;
+    }, 30);
+  });
+
+  // ---------------- model evaluation ----------------
+  const FQ = OPM.logspace(0.01, 95.5, 110);
+  let E = null;
+  const measAt = (f) => OPM.logInterp(BINS.map((b) => b[0]), BINS.map((b) => b[1]), f);
+  function residual(E) {
+    let s = 0, n = 0;
+    for (const b of BINS) if (b[0] >= 0.3) { const v = OPM.logInterp(E.f, E.total, b[0]); const d = Math.log(v / b[1]); s += d * d; n++; }
+    return Math.sqrt(s / n);
+  }
+  let pending = 0;
+  function schedule() { cancelAnimationFrame(pending); pending = requestAnimationFrame(update); }
+  function update() {
+    E = OPM.evaluate(P, DS, LZ, FQ);
+    drawFindings();
+    if (active === "budget") drawBudget();
+    if (active === "chain") drawChain();
+    if (active === "readout") drawReadout();
+    if (active === "test") drawTest();
+  }
+
+  // ---------------- findings numbers ----------------
+  function kNeeded(M) { const dI = OPM.currentNoise(OPM.logInterp(LZ.f, LZ.a, 1), P, M.op); return measAt(1) / dI * 1e-6; }
+  function drawFindings() {
+    const M = E.M, c = M.c;
+    document.getElementById("f-kneed").textContent = fmt(kNeeded(M), 2);
+    document.getElementById("f-kneed2").textContent = fmt(kNeeded(M), 2);
+    document.getElementById("f-kam").textContent = fmt(Math.abs(c.path.amLS + c.path.amPull + c.path.amPM) * 1e-6, 2);
+  }
+
+  // ---------------- budget ----------------
+  const conv = () => (unit === "pt" ? 1 / GAM : 1);
+  const uLabel = () => (unit === "pt" ? "pT/√Hz" : "Hz/√Hz");
+  const COMP = [
+    { id: "laser", name: "Laser current", color: "var(--s1)" },
+    { id: "amb", name: "Ambient field", color: "var(--s2)" },
+    { id: "read", name: "Comparator + timer jitter", color: "var(--s3)" },
+    { id: "coil", name: "Coil drivers", color: "var(--s4)" },
+    { id: "leeson", name: "In-loop added noise", color: "var(--s5)" },
+    { id: "intFM", name: "Laser intrinsic FM", color: "var(--s6)" }
+  ];
+  const pBudget = new Plot("p-budget", { height: 420, xlog: true, ylog: true, xr: [0.01, 100], xlabel: "Frequency (Hz)", hidden: {} });
+  document.querySelectorAll("[data-unit]").forEach((b) => b.addEventListener("click", () => {
+    unit = b.dataset.unit; document.querySelectorAll("[data-unit]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawBudget(); if (active === "data") drawData();
+  }));
+  function drawBudget() {
+    const k = conv(), f = E.f;
+    const series = [
+      { id: "meas", name: "Measured", x: D.meas_disp.map((r) => r[0]), y: D.meas_disp.map((r) => r[1] * k), color: "var(--meas)", width: 1, opacity: 0.75, hover: false },
+      { id: "bins", name: "Measured, robust level", x: BINS.map((b) => b[0]), y: BINS.map((b) => b[1] * k), color: "var(--ink)", dots: true, r: 3 }
+    ];
+    for (const cdef of COMP) series.push({ id: cdef.id, name: cdef.name, x: f, y: E[cdef.id].map((v) => v * k), color: cdef.color, width: 2 });
+    series.push({ id: "total", name: "Model total", x: f, y: E.total.map((v) => v * k), color: "var(--ink)", width: 2.6 });
+    const ys = BINS.map((b) => b[1] * k);
+    const ymax = Math.max(...ys) * 4, ymin = Math.min(...ys) / 60;
+    pBudget.set({ series, ylabel: "Frequency noise (" + uLabel() + ")", yr: [Math.pow(10, Math.floor(Math.log10(ymin))), Math.pow(10, Math.ceil(Math.log10(ymax)))], yfmt: (v) => fmt(v, 3) + " " + uLabel() });
+    drawStrip(); drawBudgetTable();
+  }
+  function drawStrip() {
+    const M = E.M, c = M.c;
+    const K = Object.values(c.path).reduce((a, b) => a + b, 0) * 1e-6;
+    const kn = kNeeded(M);
+    const res = residual(E);
+    const sigMeas = 0.019 * Math.sqrt(P.fs / 2);
+    let sigPill = "";
+    if (P.readout === "counter") { const r = M.sigY / sigMeas; sigPill = r > 1.3 ? '<span class="pill bad">✕ above data</span>' : r > 0.5 ? '<span class="pill ok">✓ consistent</span>' : '<span class="pill warn">! below data</span>'; }
+    const resPill = res < 0.2 ? '<span class="pill ok">✓ good</span>' : res < 0.4 ? '<span class="pill warn">! fair</span>' : '<span class="pill bad">✕ poor</span>';
+    const kv = (k, v, s) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s}</span></div>`;
+    document.getElementById("strip").innerHTML =
+      kv("Model vs data, 0.3–95 Hz", "×" + Math.exp(res).toFixed(2), "typical misfit " + resPill) +
+      kv("Laser coupling |∂f/∂I|", fmt(Math.abs(K), 3) + " Hz/µA", "data need " + fmt(kn, 3) + " Hz/µA at 1 Hz") +
+      kv("Scatter of one reading", fmt(M.sigY, 3) + " Hz", P.readout === "counter" ? "data allow ≤ " + fmt(sigMeas, 2) + " Hz " + sigPill : "edge jitter σ_e " + fmt(M.sigE * 1e9, 3) + " ns") +
+      kv("Edge jitter σ_e", fmt(M.sigE * 1e9, 3) + " ns", "B_eff " + fmt(M.Beff / 1e3, 3) + " kHz at the comparator") +
+      kv("In-loop white FM floor", fmt(Math.sqrt(M.SleesonWhite) / GAM, 3) + " pT/√Hz", P.regime === "osc" ? "Γ_eff " + fmt(c.Geff, 3) + " Hz, r/m " + fmt(Math.sqrt(M.Nc) / P.m, 2) + "/√Hz" : "below threshold: 3·Γ_cl");
+  }
+  function drawBudgetTable() {
+    const fs = [1, 10, 70], k = conv();
+    const at = (arr, f) => OPM.logInterp(E.f, arr, f);
+    let h = `<thead><tr><th>Contribution</th>${fs.map((f) => `<th>${f} Hz (${uLabel()})</th><th>share</th>`).join("")}</tr></thead><tbody>`;
+    for (const cdef of COMP) {
+      h += `<tr><td><span class="swatch" style="background:${cdef.color}"></span>${cdef.name}</td>`;
+      for (const f of fs) { const v = at(E[cdef.id], f), t = at(E.total, f); h += `<td class="num">${fmt(v * k, 3)}</td><td class="num">${pct(100 * v * v / (t * t))}</td>`; }
+      h += "</tr>";
+    }
+    h += `<tr class="total"><td>Model total</td>${fs.map((f) => `<td class="num">${fmt(at(E.total, f) * k, 3)}</td><td class="num">100 %</td>`).join("")}</tr>`;
+    h += `<tr class="meas"><td>Measured (robust level)</td>${fs.map((f) => `<td class="num">${fmt(measAt(f) * k, 3)}</td><td></td>`).join("")}</tr></tbody>`;
+    document.getElementById("tbl-budget").innerHTML = h;
+  }
+
+  // ---------------- chain ----------------
+  let stage = 3;
+  const STAGES = [
+    { n: "1 · Driver", h: "Current noise" },
+    { n: "2 · VCSEL", h: "Power and wavelength" },
+    { n: "3 · Atoms", h: "Light shift, pumping, absorption" },
+    { n: "4 · Loop", h: "Phase pulling and Leeson" },
+    { n: "5 · Comparator", h: "Band-pass and edge jitter" },
+    { n: "6 · Timer", h: "Gate, sampling, readings" }
+  ];
+  const chainEl = document.getElementById("chain"), detailEl = document.getElementById("detail");
+  const plots = {};
+  function stageSummary(i, M) {
+    const c = M.c, op = M.op;
+    const dI1 = OPM.currentNoise(OPM.logInterp(LZ.f, LZ.a, 1), P, op);
+    switch (i) {
+      case 0: return `δI(1 Hz) ${fmt(dI1 * 1e9, 3)} nA/√Hz`;
+      case 1: return `η/P₀ ${fmt(c.am * 1e-6 * 100, 3)} %/µA · dν/dI ${fmt(op.dnudI * 1e-12, 3)} MHz/µA`;
+      case 2: return `∂f/∂ν ${fmt(c.dLSdnu * 1e6, 3)} Hz/MHz · ∂f/∂lnP ${fmt(c.dLSdlnP, 3)} Hz`;
+      case 3: return `Γ_eff ${fmt(c.Geff, 3)} Hz · tan ε ${fmt(Math.tan(c.eps), 2)}`;
+      case 4: return `B_eff ${fmt(M.Beff / 1e3, 3)} kHz · σ_e ${fmt(M.sigE * 1e9, 3)} ns`;
+      case 5: return `τ ${fmt(M.tau * 1e3, 3)} ms · f_s ${fmt(M.fsR, 4)} /s`;
+    }
+  }
+  function buildChain() {
+    chainEl.innerHTML = STAGES.map((s, i) => `<button class="node" data-i="${i}" aria-pressed="${i === stage}"><span class="n">${s.n}</span><span class="h">${s.h}</span><span class="c" id="nc-${i}"></span></button>`).join("");
+    chainEl.querySelectorAll(".node").forEach((b) => b.addEventListener("click", () => { stage = Number(b.dataset.i); chainEl.querySelectorAll(".node").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); buildDetail(); drawChain(); }));
+  }
+  function buildDetail() {
+    for (const k in plots) delete plots[k];
+    const fig = (id, t, d) => `<figure><figcaption><span class="t">${t}</span><span class="d">${d}</span></figcaption><div id="${id}"></div></figure>`;
+    let h = "";
+    if (stage === 0) h = `<div class="explain" id="ex"></div>` + fig("cp-di", "Laser current noise, two readings of one measurement", "Solid: the reading selected in the rail. The other line is the alternative. Shaded: the comparator band; marker: the oscillation frequency.");
+    if (stage === 1) h = `<div class="explain" id="ex"></div><div class="figs">${fig("cp-pi", "P–I curve, datasheet", "The tangent at I₀ is η = dP/dI.")}${fig("cp-vi", "V–I curve, datasheet", "The tangent at I₀ is r_d = dV/dI; the dot is the measured 1.761 V.")}</div><div class="figs">${fig("cp-am", "Amplitude noise δP/P", "Relative power noise of the light, from the current noise.")}${fig("cp-fm", "Wavelength noise δν", "Optical frequency noise from current tuning, and the intrinsic floor set by the linewidth.")}</div>`;
+    if (stage === 2) h = `<div class="explain" id="ex"></div><div class="figs">${fig("cp-det", "Where the laser sits on the line", "Absorption L(x) sets the pumping rate and transmission; 2D(x) is the light shift in units of A_LS. Slopes at the dot decide which paths are live.")}<figure><figcaption><span class="t">Coupling of each path, |∂f/∂I|</span><span class="d">Hz per µA of laser current, log scale. Grey bars: amplitude paths; blue: wavelength paths. Red line: what the data need at 1 Hz if the laser alone made the noise.</span></figcaption><div id="cp-bars"></div></figure></div>`;
+    if (stage === 3) h = `<div class="explain" id="ex"></div><div class="figs">${fig("cp-phase", "Where the loop closes", "Atomic phase lag beyond 90° against detuning from f_L. The loop sits where it equals the electronics' error ε.")}${fig("cp-lee", "Noise added inside the loop", "Leeson: white frequency noise below Γ_eff, rising as f above it (that part reaches the reading as edge jitter).")}</div>`;
+    if (stage === 4) h = `<div class="explain" id="ex"></div>` + fig("cp-bp", "Filters in front of the timing edge, |H(f)|²", "Normalised to the signal at f₀. Everything above the dashed level counts toward B_eff.");
+    if (stage === 5) h = `<div class="explain" id="ex"></div>` + fig("cp-out", "Before and after the readout", "Physical frequency noise of the oscillation, and the spectrum of the readings after gate, sampling and timer noise.");
+    detailEl.innerHTML = h;
+  }
+  function drawChain() {
+    const M = E.M, c = M.c, op = M.op;
+    for (let i = 0; i < 6; i++) document.getElementById("nc-" + i).textContent = stageSummary(i, M);
+    const ex = document.getElementById("ex");
+    const fL = P.fL;
+    const dI = (f, q) => OPM.currentNoise(OPM.logInterp(LZ.f, LZ.a, f), q || P, op);
+    const F = OPM.logspace(0.33, 4.6e5, 160);
+    if (stage === 0) {
+      const alt = P.interp === "anode" ? "sense" : "anode";
+      const nm = { sense: "δV × I₀/V_DC", anode: "δV / r_d", power: "δV/V_DC × P₀/η" };
+      const pl = plots.di || (plots.di = new Plot("cp-di", { height: 320, xlog: true, ylog: true, xlabel: "Frequency (Hz)", ylabel: "Current noise (nA/√Hz)" }));
+      pl.set({ series: [
+        { id: "a", name: "Selected: " + nm[P.interp], x: F, y: F.map((f) => dI(f) * 1e9), color: "var(--s1)" },
+        { id: "b", name: "Alternative: " + nm[alt], x: F, y: F.map((f) => dI(f, Object.assign({}, P, { interp: alt })) * 1e9), color: "var(--meas)", width: 1.5 }
+      ], bands: [{ x0: P.hpf, x1: P.lpf, label: "band-pass" }], vlines: [{ x: fL, label: "f₀ 14.57 kHz", row: 1 }], yfmt: (v) => fmt(v, 3) + " nA/√Hz" });
+      ex.innerHTML = `<h3>The measured spectrum is a voltage; the model needs a current.</h3>
+        <p>The MFLI saw ${fmt(OPM.logInterp(LZ.f, LZ.a, 1) * 1e6, 3)} µV/√Hz at 1 Hz on a ${fmt(P.Vdc, 4)} V level. If that voltage tracks the current (a resistive load, ${fmt(P.Vdc / P.I0, 3)} Ω at I₀), δI(1 Hz) = ${fmt(dI(1, Object.assign({}, P, { interp: "sense" })) * 1e9, 3)} nA/√Hz. If it is the VCSEL's own terminal voltage, divide by r_d = ${fmt(op.rd, 3)} Ω instead: ${fmt(dI(1, Object.assign({}, P, { interp: "anode" })) * 1e9, 3)} nA/√Hz, 11× more.</p>
+        <p>Both readings fit the 1.76 V level: it is the datasheet forward voltage near 1 mA, and it is 1.36 mA into 1.3 kΩ. The anode reading is hard to square with the data. That much noise at 40–160 kHz would make each 5-ms reading scatter by 0.45 Hz even at full modulation depth; the readings scatter by at most 0.19 Hz. Switch the reading in the rail to see it.</p>`;
+    }
+    if (stage === 1) {
+      const I = DS.I_mA, V = DS.V, Pm = DS.P_mW, i0 = P.I0 * 1e3;
+      const P0m = op.P0 * 1e3, V0 = OPM.linInterp(I, V, i0);
+      const tl = (x0, y0, s) => [i0 - 0.6, i0 + 0.6].map((x) => y0 + s * (x - x0));
+      const pPI = plots.pi || (plots.pi = new Plot("cp-pi", { height: 250, xlabel: "Forward current (mA)", ylabel: "Optical power (mW)", xr: [0, 3], hover: true }));
+      pPI.set({ series: [{ id: "c", name: "P(I)", x: I, y: Pm, color: "var(--ink)" }, { id: "t", name: "tangent η", x: [i0 - 0.6, i0 + 0.6], y: tl(i0, P0m, op.eta), color: "var(--s1)", width: 1.5 }], points: [{ x: i0, y: P0m, label: `${fmt(P0m * 1e3, 3)} µW, η ${fmt(op.eta, 3)} W/A`, color: "var(--s1)" }], yr: [0, 0.5], xfmt: (v) => fmt(v, 3) + " mA", yfmt: (v) => fmt(v, 3) + " mW" });
+      const pVI = plots.vi || (plots.vi = new Plot("cp-vi", { height: 250, xlabel: "Forward current (mA)", ylabel: "Forward voltage (V)", xr: [0, 3] }));
+      pVI.set({ series: [{ id: "c", name: "V(I)", x: I, y: V, color: "var(--ink)" }, { id: "t", name: "tangent r_d", x: [i0 - 0.6, i0 + 0.6], y: tl(i0, V0, op.rd / 1000), color: "var(--s1)", width: 1.5 }], points: [{ x: i0, y: V0, label: `r_d ${fmt(op.rd, 3)} Ω`, color: "var(--s1)" }, { x: i0, y: P.Vdc, label: "measured 1.761 V", color: "var(--meas)", r: 4 }], yr: [1.45, 2.05], xfmt: (v) => fmt(v, 3) + " mA", yfmt: (v) => fmt(v, 4) + " V" });
+      const pAM = plots.am || (plots.am = new Plot("cp-am", { height: 260, xlog: true, ylog: true, xlabel: "Frequency (Hz)", ylabel: "δP/P (1/√Hz)" }));
+      pAM.set({ series: [{ id: "a", name: "From current noise", x: F, y: F.map((f) => dI(f) * c.am), color: "var(--s1)" }, { id: "s", name: "Shot noise of PD1 light", x: [F[0], F[F.length - 1]], y: [M.rShot, M.rShot], color: "var(--meas)", width: 1.5 }], vlines: [{ x: fL, label: "f₀" }], yfmt: (v) => fmt(v, 3) + " /√Hz" });
+      const pFM = plots.fm || (plots.fm = new Plot("cp-fm", { height: 260, xlog: true, ylog: true, xlabel: "Frequency (Hz)", ylabel: "δν (MHz/√Hz)" }));
+      pFM.set({ series: [{ id: "a", name: "From current noise", x: F, y: F.map((f) => dI(f) * Math.abs(op.dnudI) / 1e6), color: "var(--s1)" }, { id: "i", name: "Intrinsic (linewidth)", x: [F[0], F[F.length - 1]], y: [Math.sqrt(P.linewidth / Math.PI) / 1e6, Math.sqrt(P.linewidth / Math.PI) / 1e6], color: "var(--s6)", width: 1.5 }], vlines: [{ x: fL, label: "f₀" }], yfmt: (v) => fmt(v, 3) + " MHz/√Hz" });
+      ex.innerHTML = `<h3>One current, two outputs.</h3>
+        <p>Above threshold the P–I curve is a straight line: η = ${fmt(op.eta, 3)} W/A at I₀ = ${fmt(i0, 3)} mA, where P₀ = ${fmt(op.P0 * 1e6, 3)} µW. One microampere changes the power by ${fmt(c.am * 1e-6 * 100, 3)} %.</p>
+        <p>The same microampere heats the cavity. The dissipated power rises by ${fmt(op.dPdiss, 3)} mW/mA; at ${fmt(P.Rth, 2)} K/mW and the datasheet's 0.055 nm/K, the wavelength moves ${fmt(op.dlamdI * 1e6, 3)} nm/mA, which is ${fmt(Math.abs(op.dnudI) * 1e-12, 3)} MHz per µA. Against an optical half-width of ${fmt(P.GamOpt / 1e6, 3)} MHz, that is ${fmt(Math.abs(op.dnudI) * 1e-6 / P.GamOpt, 2)} half-widths per µA, while the power moves only ${fmt(c.am * 1e-6, 2)} of itself.</p>`;
+    }
+    if (stage === 2) {
+      const xg = []; for (let v = -3; v <= 3.0001; v += 0.02) xg.push(Number(v.toFixed(2)));
+      const pD = plots.det || (plots.det = new Plot("cp-det", { height: 300, xlabel: "Detuning x = Δ/Γ_opt", ylabel: "Relative response", xr: [-3, 3] }));
+      pD.set({ series: [
+        { id: "L", name: "Absorption L(x)", x: xg, y: xg.map((x) => 1 / (1 + x * x)), color: "var(--meas)" },
+        { id: "D", name: "Light shift 2D(x)", x: xg, y: xg.map((x) => 2 * x / (1 + x * x)), color: "var(--s1)" }
+      ], points: [{ x: P.x, y: 2 * P.x / (1 + P.x * P.x), color: "var(--s1)", label: "operating point" }, { x: P.x, y: 1 / (1 + P.x * P.x), color: "var(--meas)", r: 4 }], yr: [-1.1, 1.1], xfmt: (v) => "x = " + v.toFixed(2), yfmt: (v) => v.toFixed(3) });
+      const labels = { amLS: "Power → light shift", amPull: "Power → Γ₂ → pull", amPM: "Power → electronics phase", fmLS: "Wavelength → light shift", fmPull: "Wavelength → Γ₂ → pull", fmPM: "Wavelength → absorption → phase" };
+      const rows = Object.keys(labels).map((k) => ({ k, v: Math.abs(c.path[k]) * 1e-6, am: k.startsWith("am") }));
+      const need = kNeeded(M);
+      const lo = 1e-4, hi = 1e3, pos = (v) => Math.max(0, Math.min(100, 100 * Math.log10(Math.max(v, lo) / lo) / Math.log10(hi / lo)));
+      let bh = `<div class="bars" style="position:relative">`;
+      for (const r of rows) bh += `<div class="bar"><span class="lab">${labels[r.k]}</span><span class="track"><span class="fill${r.am ? " am" : ""}" style="width:${pos(r.v)}%"></span><span class="need" style="left:${pos(need)}%"></span></span><span class="v">${r.v < lo ? "0" : fmt(r.v, 2)}</span></div>`;
+      bh += `</div><div class="barscale"><span class="ticks">${[1e-4, 1e-2, 1, 100].map((t) => `<span style="left:${pos(t)}%">${tickLabel(t)}</span>`).join("")}</span><span class="u">Hz/µA</span></div>`;
+      document.getElementById("cp-bars").innerHTML = bh;
+      const amSum = Math.abs(c.path.amLS + c.path.amPull + c.path.amPM) * 1e-6, fmSum = Math.abs(c.path.fmLS + c.path.fmPull + c.path.fmPM) * 1e-6;
+      ex.innerHTML = `<h3>The atoms respond to P·L(x) and P·D(x), so wavelength dominates.</h3>
+        <p>At x = ${P.x.toFixed(2)} the light shift moves ${fmt(c.dLSdlnP, 3)} Hz per unit δP/P and ${fmt(c.dLSdnu * 1e6, 3)} Hz per MHz of laser frequency. Pumping changes Γ₂, and with a loop phase error of ${P.epsDeg.toFixed(0)}° that pulls the frequency by tan ε · δΓ₂.</p>
+        <p>Summed, the amplitude paths give ${fmt(amSum, 3)} Hz/µA and the wavelength paths ${fmt(fmSum, 3)} Hz/µA. The data would need ${fmt(need, 3)} Hz/µA at 1 Hz for the laser to be the whole story. Move x away from 0 to see the absorption paths open, and set x = ±1 to see the power-to-light-shift path peak while the wavelength-to-light-shift path vanishes.</p>`;
+    }
+    if (stage === 3) {
+      const G = c.Gam2, e = c.eps, dfs = []; for (let v = -4 * G; v <= 4 * G + 1e-9; v += G / 25) dfs.push(v);
+      const pPh = plots.ph || (plots.ph = new Plot("cp-phase", { height: 280, xlabel: "f − f_L (Hz)", ylabel: "Phase (degrees)" }));
+      pPh.set({ series: [{ id: "a", name: "Atomic lag arctan((f − f_L)/Γ₂)", x: dfs, y: dfs.map((d) => Math.atan(d / G) * 180 / Math.PI), color: "var(--s1)" }],
+        hlines: [{ y: P.epsDeg, label: "electronics error ε" }], points: [{ x: G * Math.tan(e), y: P.epsDeg, label: `f₀ − f_L = ${fmt(G * Math.tan(e), 3)} Hz` }], yr: [-90, 90], xfmt: (v) => fmt(v, 3) + " Hz", yfmt: (v) => fmt(v, 3) + "°" });
+      const FL = OPM.logspace(0.1, 1e5, 140);
+      const Sp = M.Sphi;
+      const pLe = plots.lee || (plots.lee = new Plot("cp-lee", { height: 280, xlog: true, ylog: true, xlabel: "Offset frequency (Hz)", ylabel: "Frequency noise (pT/√Hz)" }));
+      pLe.set({ series: [
+        { id: "t", name: "Leeson S_φ,add(Γ_eff² + f²)", x: FL, y: FL.map((f) => Math.sqrt(Sp * (c.Geff * c.Geff + f * f)) / GAM), color: "var(--s5)" },
+        { id: "w", name: "White FM part", x: FL, y: FL.map(() => Math.sqrt(Sp) * c.Geff / GAM), color: "var(--meas)", width: 1.5 }
+      ], vlines: [{ x: c.Geff, label: "Γ_eff" }, { x: P.fs / 2, label: "reading Nyquist", row: 1 }], yfmt: (v) => fmt(v, 3) + " pT/√Hz" });
+      ex.innerHTML = `<h3>The loop turns phase into frequency, scaled by Γ_eff.</h3>
+        <p>With Γ₂ = ${fmt(G, 3)} Hz and ε = ${P.epsDeg.toFixed(0)}°, the loop runs ${fmt(G * Math.tan(e), 3)} Hz from f_L. Any slow change of loop phase δε moves it by Γ_eff·δε = ${fmt(c.Geff * 1e-3, 3)} Hz per mrad; any change of linewidth moves it by tan ε·δΓ₂.</p>
+        <p>Noise added at the photodiode, here r = ${fmt(Math.sqrt(M.Nc), 2)}/√Hz relative to the DC light (of which shot noise is ${fmt(M.rShot, 2)}), against a modulation depth m = ${fmt(P.m, 2)}, gives S_φ,add = ${fmt(Sp, 2)} rad²/Hz. The loop integrates it below Γ_eff into a white floor of ${fmt(Math.sqrt(M.SleesonWhite) / GAM, 3)} pT/√Hz. ${P.regime === "sub" ? "<b>Below threshold</b> the floor is set by the closed-loop linewidth instead: 3·Γ_cl = " + fmt(3 * P.GamCl, 2) + " Hz²/Hz." : ""}</p>`;
+    }
+    if (stage === 4) {
+      const FB = OPM.logspace(1e3, 3e6, 200), h0 = OPM.bpH2(P, fL);
+      const pBP = plots.bp || (plots.bp = new Plot("cp-bp", { height: 300, xlog: true, ylog: true, xlabel: "Frequency (Hz)", ylabel: "|H(f)|² / |H(f₀)|²" }));
+      pBP.set({ series: [{ id: "h", name: "|H|² relative to f₀", x: FB, y: FB.map((f) => OPM.bpH2(P, f) / h0), color: "var(--s3)" }],
+        vlines: [{ x: fL, label: "f₀ 14.57 kHz" }, { x: 80e3, label: "design centre 80 kHz", row: 1 }], hlines: [{ y: 1, label: "signal level" }], yr: [1e-3, 100], yfmt: (v) => fmt(v, 3) });
+      ex.innerHTML = `<h3>The filters were centred for 80 kHz; at 14.57 kHz they favour noise.</h3>
+        <p>Each RC section high-passes at ${fmt(P.hpf / 1e3, 3)} kHz, so the signal at f₀ is cut while noise between 40 and 160 kHz passes. Referred to the signal, the comparator sees noise in B_eff = ${fmt(M.Beff / 1e3, 3)} kHz. With wideband relative noise ${fmt(Math.sqrt(M.Nwb), 2)}/√Hz and m = ${fmt(P.m, 2)}, the edge wanders by σ_φ = ${fmt(M.sigEadd * 2 * Math.PI * fL * 1e3, 3)} mrad, σ_e = ${fmt(M.sigEadd * 1e9, 3)} ns, before the timer's own ${fmt(P.sigTDC * 1e12, 3)} ps.</p>
+        <p>Re-centring the band-pass on the operating frequency (or switching corners with the field) would cut B_eff several-fold. The same filters set the phase error ε of the loop.</p>`;
+    }
+    if (stage === 5) {
+      const FP = OPM.logspace(0.01, Math.max(100, M.fsR / 2), 120);
+      const phys = FP.map((f) => { const q = M.comps(f); return Math.sqrt(q.laser + q.intFM + q.leeson + q.amb + q.coil); });
+      const pOut = plots.out || (plots.out = new Plot("cp-out", { height: 330, xlog: true, ylog: true, xlabel: "Frequency (Hz)", ylabel: "Frequency noise (Hz/√Hz)" }));
+      pOut.set({ series: [
+        { id: "p", name: "Oscillation, physical", x: FP, y: phys, color: "var(--meas)" },
+        { id: "r", name: "Readings (model total)", x: E.f, y: E.total, color: "var(--ink)" },
+        { id: "j", name: "Timer + comparator term", x: E.f, y: E.read, color: "var(--s3)", width: 1.5 },
+        { id: "m", name: "Measured, robust level", x: BINS.map((b) => b[0]), y: BINS.map((b) => b[1]), color: "var(--ink)", dots: true, r: 2.5 }
+      ], vlines: [{ x: M.fsR / 2, label: "Nyquist" }], yfmt: (v) => fmt(v, 3) + " Hz/√Hz" });
+      ex.innerHTML = `<h3>The reading is a gated average, sampled.</h3>
+        <p>${P.readout === "counter" ? `The bench counter averages ${Math.round(P.tauG * fL)} cycles (τ = ${fmt(P.tauG * 1e3, 3)} ms) and takes ${fmt(M.fsR, 4)} readings per second. The gate rolls the spectrum off near Nyquist (to ${fmt(OPM.sinc2(M.fsR / 2 * M.tau) ** 0.5, 2)} in amplitude at ${fmt(M.fsR / 2, 3)} Hz), and noise above Nyquist folds back.` : P.readout === "tdc" ? `The TDC7200 times one period per reading, ${fmt(M.fsR, 4)} times a second. One period barely averages: each reading carries the full edge jitter, ${fmt(M.sigY, 3)} Hz rms, spread over only ${fmt(M.fsR / 2, 4)} Hz of bandwidth.` : `Every edge is time-stamped. Consecutive periods share an edge, so edge jitter differences out and only rises toward the ${fmt(M.fsR / 2, 4)} Hz Nyquist.`}</p>
+        <p>Timer and comparator jitter add ${fmt(Math.sqrt(M.readPSD(10)), 3)} Hz/√Hz at 10 Hz in this mode.</p>`;
+    }
+  }
+
+  // ---------------- readout tab ----------------
+  const scopeEl = document.getElementById("scope");
+  ["sc-vh", "sc-da", "sc-sn"].forEach((id) => document.getElementById(id).addEventListener("input", () => drawScope()));
+  function drawScope() {
+    const vh = +document.getElementById("sc-vh").value, da = +document.getElementById("sc-da").value, sn = +document.getElementById("sc-sn").value;
+    document.getElementById("o-sc-vh").textContent = vh.toFixed(2);
+    document.getElementById("o-sc-da").textContent = da.toFixed(2);
+    document.getElementById("o-sc-sn").textContent = sn.toFixed(3);
+    const W = Math.max(300, scopeEl.clientWidth || 700), H = 300, m = { l: 40, r: 14, t: 16, b: 70 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const t0 = -0.15, t1 = 1.25; // in periods
+    const X = (t) => m.l + (t - t0) / (t1 - t0) * pw;
+    const Y = (v) => m.t + ph / 2 - v / 1.45 * (ph / 2);
+    const wave = (A) => { let d = ""; for (let i = 0; i <= 300; i++) { const t = t0 + (t1 - t0) * i / 300; d += (i ? "L" : "M") + X(t).toFixed(1) + " " + Y(A * Math.sin(2 * Math.PI * t)).toFixed(1); } return d; };
+    const A1 = 1, A2 = 1 + da;
+    const th1 = vh < A1 ? Math.asin(vh / A1) : NaN, th2 = vh < A2 ? Math.asin(vh / A2) : NaN;
+    const tc1 = th1 / (2 * Math.PI), tc2 = th2 / (2 * Math.PI);
+    const slope = (A, th) => 2 * Math.PI * A * Math.cos(th);
+    const jit = sn / slope(A1, th1);
+    let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Comparator trigger on a sine with hysteresis">`;
+    s += `<line x1="${m.l}" x2="${m.l + pw}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--grid)"/>`;
+    s += `<line x1="${m.l}" x2="${m.l + pw}" y1="${Y(vh)}" y2="${Y(vh)}" style="stroke:var(--muted);stroke-width:1"/><text class="annot" x="${m.l + pw - 2}" y="${Y(vh) - 4}" text-anchor="end">+V_h (trigger)</text>`;
+    s += `<line x1="${m.l}" x2="${m.l + pw}" y1="${Y(-vh)}" y2="${Y(-vh)}" style="stroke:var(--muted);stroke-width:1"/><text class="annot" x="${m.l + pw - 2}" y="${Y(-vh) + 12}" text-anchor="end">−V_h (re-arm)</text>`;
+    // noise band
+    let band = ""; for (let i = 0; i <= 200; i++) { const t = t0 + (t1 - t0) * i / 200; band += (i ? "L" : "M") + X(t).toFixed(1) + " " + Y(A1 * Math.sin(2 * Math.PI * t) + sn).toFixed(1); }
+    for (let i = 200; i >= 0; i--) { const t = t0 + (t1 - t0) * i / 200; band += "L" + X(t).toFixed(1) + " " + Y(A1 * Math.sin(2 * Math.PI * t) - sn).toFixed(1); }
+    s += `<path d="${band}Z" style="fill:var(--s3);opacity:0.16;stroke:none"/>`;
+    s += `<path d="${wave(A2)}" style="fill:none;stroke:var(--s1);stroke-width:2"/>`;
+    s += `<path d="${wave(A1)}" style="fill:none;stroke:var(--ink);stroke-width:2"/>`;
+    if (isFinite(tc1)) {
+      s += `<line x1="${X(tc1)}" x2="${X(tc1)}" y1="${Y(vh)}" y2="${H - m.b + 6}" style="stroke:var(--ink);stroke-width:1"/>`;
+      if (jit > 0) s += `<rect x="${X(tc1 - jit)}" y="${Y(vh) - 5}" width="${Math.max(1, X(tc1 + jit) - X(tc1 - jit))}" height="10" style="fill:var(--s3);opacity:0.6"/>`;
+    }
+    if (isFinite(tc2)) s += `<line x1="${X(tc2)}" x2="${X(tc2)}" y1="${Y(vh)}" y2="${H - m.b + 6}" style="stroke:var(--s1);stroke-width:1"/>`;
+    s += `<line x1="${X(0)}" x2="${X(0)}" y1="${m.t}" y2="${H - m.b}" style="stroke:var(--grid)"/><text class="annot" x="${X(0) + 3}" y="${m.t + 8}">zero crossing</text>`;
+    // comparator outputs
+    const yo = H - m.b + 18;
+    const sq = (tc, col, dy) => { if (!isFinite(tc)) return ""; const lo = yo + dy + 10, hi = yo + dy; const tf = 0.5 + tc; return `<path d="M${X(t0)} ${lo}L${X(tc)} ${lo}L${X(tc)} ${hi}L${X(tf)} ${hi}L${X(tf)} ${lo}L${X(1 + tc > t1 ? t1 : 1 + tc)} ${lo}${1 + tc < t1 ? `L${X(1 + tc)} ${hi}L${X(t1)} ${hi}` : ""}" style="fill:none;stroke:${col};stroke-width:1.6"/>`; };
+    s += sq(tc1, "var(--ink)", 0) + sq(tc2, "var(--s1)", 22);
+    s += `<text class="annot" x="${m.l - 4}" y="${yo + 9}" text-anchor="end">A</text><text class="annot" x="${m.l - 4}" y="${yo + 31}" text-anchor="end">A(1+δ)</text>`;
+    s += `<text class="axl" x="${m.l + pw / 2}" y="${H - 4}" text-anchor="middle">Time (periods of f₀)</text></svg>`;
+    scopeEl.innerHTML = s;
+    const fL = P.fL, T = 1 / fL;
+    const dtAM = (tc1 - tc2) * T;
+    const kv = (k, v, d) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${d}</span></div>`;
+    document.getElementById("scope-nums").innerHTML =
+      kv("Trigger phase θ_h", isFinite(th1) ? fmt(th1 * 180 / Math.PI, 3) + "°" : "never fires", "arcsin(V_h/A)") +
+      kv("Edge shift from δA/A", isFinite(dtAM) ? fmt(dtAM * 1e6, 3) + " µs" : "–", `at ${fmt(fL, 5)} Hz; −tan θ_h·δA/A = ${isFinite(th1) ? fmt(-Math.tan(th1) * da * 1e3, 3) : "–"} mrad`) +
+      kv("Edge jitter from noise", isFinite(jit) ? fmt(jit * T * 1e9, 3) + " ns" : "–", "σ_n / slope at the trigger") +
+      kv("Model's edge jitter", fmt(E.M.sigE * 1e9, 3) + " ns", "from the rail's light noise, m and B_eff");
+  }
+  function drawGates() {
+    const host = document.getElementById("gates"), W = Math.max(300, host.clientWidth || 700), rows = [
+      { name: "Bench counter", desc: "N cycles in gate τ, then dead time", spans: [[1, 9], [11, 19], [21, 29]] },
+      { name: "On-board TDC7200", desc: "one period, then idle until re-armed", spans: [[2, 3], [10, 11], [18, 19], [26, 27]] },
+      { name: "Gap-free time stamps", desc: "every period, sharing edges", spans: Array.from({ length: 30 }, (_, i) => [i, i + 1]) }
+    ];
+    const H = rows.length * 64 + 4, pw = W - 2, X = (k) => 1 + k / 30 * pw;
+    let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Readout sampling schemes">`;
+    rows.forEach((r, j) => {
+      const y = 22 + j * 64;
+      s += `<text x="0" y="${y - 8}" style="font-family:var(--f-body);font-size:13px;fill:var(--ink)">${r.name} <tspan class="annot" style="font-size:11px">· ${r.desc}</tspan></text>`;
+      r.spans.forEach((sp, i) => { s += `<rect x="${X(sp[0])}" y="${y}" width="${X(sp[1]) - X(sp[0]) - (j === 2 ? 1 : 0)}" height="22" style="fill:${j === 2 ? (i % 2 ? "var(--tint)" : "var(--grid)") : "var(--tint)"};stroke:none"/>`; });
+      for (let k = 0; k <= 30; k++) s += `<line x1="${X(k)}" x2="${X(k)}" y1="${y - 2}" y2="${y + 24}" style="stroke:var(--muted);stroke-width:1"/>`;
+    });
+    s += "</svg>"; host.innerHTML = s;
+  }
+  const pGate = new Plot("p-gate", { height: 280, xlog: true, ylog: true, xlabel: "Frequency (Hz)", ylabel: "|H(f)|²", yr: [1e-4, 2] });
+  const pModes = new Plot("p-modes", { height: 280, xlog: true, ylog: true, xlabel: "Frequency (Hz)", ylabel: "Frequency noise (Hz/√Hz)", xr: [0.01, 100] });
+  function drawReadout() {
+    drawScope(); drawGates();
+    const FG = OPM.logspace(1, 1e5, 300);
+    pGate.set({ series: [
+      { id: "c", name: `Counter, τ = ${fmt(P.tauG * 1e3, 2)} ms`, x: FG, y: FG.map((f) => OPM.sinc2(f * P.tauG)), color: "var(--ink)" },
+      { id: "t", name: "One period, τ = 1/f₀", x: FG, y: FG.map((f) => OPM.sinc2(f / P.fL)), color: "var(--s1)" }
+    ], vlines: [{ x: P.fs / 2, label: "file Nyquist 95.8 Hz" }, { x: P.fL, label: "f₀", row: 1 }], yfmt: (v) => fmt(v, 3) });
+    const modes = [["counter", "Bench counter", "var(--ink)"], ["tdc", "TDC, one period per reading", "var(--s1)"], ["gapless", "Gap-free time stamps", "var(--s3)"]];
+    const series = modes.map(([md, nm, col]) => { const e = md === P.readout ? E : OPM.evaluate(Object.assign({}, P, { readout: md }), DS, LZ, FQ); return { id: md, name: nm, x: e.f, y: e.total, color: col }; });
+    series.push({ id: "m", name: "Measured (counter)", x: BINS.map((b) => b[0]), y: BINS.map((b) => b[1]), color: "var(--meas)", dots: true, r: 2.5 });
+    pModes.set({ series, yfmt: (v) => fmt(v, 3) + " Hz/√Hz" });
+  }
+
+  // ---------------- laser-current test ----------------
+  const CODE_UA = 1.5e3 / 32768;              // one DAC code [uA]
+  const BLOCK_CYCLES = 75, DETECT_SNR = 30;   // firmware MOD_BLOCK_CYCLES, script's detection threshold
+  const FSR = D.fs;                           // counter reading rate [1/s]
+  const TD = { K: null, amax: 16, period: 0.8, minutes: 10, noise: 1, seed: 2 };
+  const tkLog = { K: [0.01, 100], noise: [0.3, 10] };
+  const tkTo = (id, v) => Math.round(1000 * Math.log(v / tkLog[id][0]) / Math.log(tkLog[id][1] / tkLog[id][0]));
+  const tkFrom = (id, s) => tkLog[id][0] * Math.pow(tkLog[id][1] / tkLog[id][0], s / 1000);
+  const binF = BINS.map((b) => b[0]), binA = BINS.map((b) => b[1]);
+  const Sy = (f) => OPM.logInterp(binF, binA, f) ** 2;          // measured PSD of the readings [Hz^2/Hz]
+  const ampsOf = (amax) => [0, amax / 4, amax / 2, amax];
+  function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const gauss = (r) => { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+  // scatter of the per-period step fit [step, 1, t - mid], from the measured spectrum (cached per period)
+  const sigCache = {};
+  function sigmaC(period) {
+    const key = period.toFixed(3);
+    if (sigCache[key] !== undefined) return sigCache[key];
+    const N = Math.round(period * FSR), mid = period / 2;
+    const t = Array.from({ length: N }, (_, n) => (n + 0.5) / FSR);
+    const A = t.map((tt) => [tt < mid ? 1 : -1, 1, tt - mid]);
+    const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (const r of A) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) M[i][j] += r[i] * r[j];
+    const [[a, b, c], [d, e, f], [g, h, i]] = M;
+    const c0 = e * i - f * h, c1 = -(d * i - f * g), c2 = d * h - e * g, det = a * c0 + b * c1 + c * c2;
+    const row = [c0 / det, -(b * i - c * h) / det, (b * f - c * e) / det];        // first row of M^-1
+    const w = A.map((r) => row[0] * r[0] + row[1] * r[1] + row[2] * r[2]);
+    const F = OPM.logspace(1e-3, FSR / 2, 700);
+    let s = 0;
+    for (let k = 1; k < F.length; k++) {
+      const fm = 0.5 * (F[k] + F[k - 1]), df = F[k] - F[k - 1];
+      let re = 0, im = 0;
+      for (let n = 0; n < N; n++) { const ph = 2 * Math.PI * fm * t[n]; re += w[n] * Math.cos(ph); im -= w[n] * Math.sin(ph); }
+      s += Sy(fm) * (re * re + im * im) * df;
+    }
+    return (sigCache[key] = Math.sqrt(s));
+  }
+  // equivalent peak light shift if all of K is the light shift at the rail's detuning
+  function alsEquivalent(Kua, op) {
+    const x = P.x, q = 1 + x * x, slope = Math.abs((1 - x * x) / (q * q));
+    return slope < 1e-3 ? NaN : Math.abs(Kua) * 1e6 * P.GamOpt / (2 * Math.abs(op.dnudI) * slope);
+  }
+  function verdictText(K, Kerr) {
+    const lo = K - 2 * Kerr, hi = K + 2 * Kerr;
+    if (K < 0.2 && hi < 1) return "consistent with the amplitude paths only, so laser current does not set the 1/f rise.";
+    if (hi < 15) return "the laser couples through its wavelength, but too weakly for the whole spectrum; most of the 1/f rise is something else (field, temperature).";
+    if (lo > 15) return "strong coupling, so laser current noise can explain most of the 1/f rise.";
+    return "in between; read the implied-noise shares.";
+  }
+  const pTZoom = new Plot("p-test-zoom", { height: 290, xlabel: "Time (s)", ylabel: "f − f̄ (Hz)", xfmt: (v) => fmt(v, 3) + " s", yfmt: (v) => fmt(v, 3) + " Hz" });
+  const pTRun = new Plot("p-test-run", { height: 290, xlabel: "Time in the run (min)", ylabel: "Fitted half-step (Hz)", xfmt: (v) => fmt(v, 3) + " min", yfmt: (v) => fmt(v, 3) + " Hz" });
+  const pTImp = new Plot("p-test-imp", { height: 320, xlog: true, ylog: true, xr: [0.3, 100], xlabel: "Frequency (Hz)", ylabel: "Frequency noise (Hz/√Hz)", yfmt: (v) => fmt(v, 3) + " Hz/√Hz" });
+  function modelKs() {
+    const c = E.M.c;
+    return {
+      am: Math.abs(c.path.amLS + c.path.amPull + c.path.amPM) * 1e-6,
+      model: Math.abs(Object.values(c.path).reduce((x, y) => x + y, 0)) * 1e-6,
+      need: kNeeded(E.M)
+    };
+  }
+  function syncTestControls() {
+    document.getElementById("tk-K").value = tkTo("K", TD.K);
+    document.getElementById("tk-noise").value = tkTo("noise", TD.noise);
+  }
+  function drawTest() {
+    const KS = modelKs();
+    if (TD.K === null) { TD.K = Math.min(100, Math.max(0.01, KS.model)); syncTestControls(); }
+    const op = E.M.op, amps = ampsOf(TD.amax), period = TD.period, T = TD.minutes * 60;
+    // controls' read-outs
+    document.getElementById("o-tk-K").textContent = fmt(TD.K, 3) + " Hz/µA";
+    document.getElementById("o-tk-amax").textContent = "±" + fmt(TD.amax * CODE_UA, 3) + " µA";
+    document.getElementById("o-tk-period").textContent = fmt(period * 1e3, 4) + " ms";
+    document.getElementById("o-tk-min").textContent = TD.minutes + " min";
+    document.getElementById("o-tk-noise").textContent = "×" + fmt(TD.noise, 2);
+    document.getElementById("tk-amps-hint").textContent = `Blocks of ${amps.join(", ")} codes in turn.`;
+    document.getElementById("tk-period-hint").textContent = `${BLOCK_CYCLES} periods per block: ${fmt(BLOCK_CYCLES * period, 3)} s per block, ${fmt(4 * BLOCK_CYCLES * period / 60, 3)} min per pass.`;
+    const pres = [["am", "Amplitude"], ["model", "Model"], ["need", "1 Hz noise"]];
+    document.getElementById("tk-presets").innerHTML = pres.map(([k, n]) => `<button class="btn" data-k="${k}" aria-pressed="${Math.abs(Math.log(TD.K / Math.min(100, Math.max(0.01, KS[k])))) < 0.004}">${n} · ${fmt(KS[k], 2)}</button>`).join("");
+    // schedule over the record
+    const nPer = Math.max(1, Math.floor(T / period));
+    const ak = Array.from({ length: nPer }, (_, k) => amps[Math.floor(k / BLOCK_CYCLES) % 4]);
+    const sumA2 = ak.reduce((s, a) => s + a * a, 0), abar = ak.reduce((s, a) => s + a, 0) / nPer;
+    const sc = sigmaC(period) * TD.noise;
+    const sigK = sumA2 > 0 ? sc / (CODE_UA * Math.sqrt(sumA2)) : Infinity;
+    const Klim = abar > 0 ? Math.sqrt(2 * DETECT_SNR * Sy(1 / period) * TD.noise ** 2 / T) / (4 / Math.PI * abar * CODE_UA) : Infinity;
+    const stepMax = TD.K * TD.amax * CODE_UA;                   // half-step on the largest block [Hz]
+    const passes = T / (4 * BLOCK_CYCLES * period);
+    // laser-frequency excursion and the light shift's linearity there
+    const dnu = TD.amax * CODE_UA * 1e-6 * Math.abs(op.dnudI);  // Hz
+    const xa = dnu / P.GamOpt, x0 = P.x, Dl = (x) => x / (1 + x * x), dD = (1 - x0 * x0) / (1 + x0 * x0) ** 2;
+    const lin = Math.abs(dD) > 1e-3 ? (Dl(x0 + xa) - Dl(x0 - xa)) / (2 * xa * dD) : NaN;
+    // one simulated run
+    const r = mulberry(TD.seed * 9973 + 17);
+    const ck = ak.map((a) => TD.K * a * CODE_UA + sc * gauss(r));
+    const Khat = sumA2 > 0 ? ck.reduce((s, c, k) => s + c * ak[k], 0) / (CODE_UA * sumA2) : NaN;
+    const found = TD.K >= Klim && passes >= 1;
+    const kv = (k, v, s) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s}</span></div>`;
+    const linPill = !isFinite(lin) ? "" : lin > 0.95 ? ' <span class="pill ok">✓ linear</span>' : lin > 0.8 ? ' <span class="pill warn">! ' + Math.round((1 - lin) * 100) + " % low</span>" : ' <span class="pill bad">✕ ' + Math.round((1 - lin) * 100) + " % low</span>";
+    document.getElementById("test-strip").innerHTML =
+      kv("Half-step, largest block", "±" + fmt(stepMax, 3) + " Hz", "±" + fmt(stepMax / GAM / 1000, 3) + " nT of field; " + fmt(stepMax / sc, 2) + "× one period's noise") +
+      kv("Noise of one period's fit", fmt(sc, 3) + " Hz", fmt(Math.round(period * FSR), 4) + " readings, offset and slope removed") +
+      kv("Precision of K", "± " + fmt(sigK, 2) + " Hz/µA", `K = ${fmt(TD.K / sigK, 3)} σ over ${nPer.toLocaleString("en-US").replace(/,/g, " ")} periods`) +
+      kv("Smallest K this run finds", fmt(Klim, 2) + " Hz/µA", found ? '<span class="pill ok">✓ found</span>' : passes < 1 ? '<span class="pill bad">✕ less than one pass</span>' : '<span class="pill warn">! below the limit</span>') +
+      kv("Laser frequency excursion", "±" + fmt(dnu / 1e6, 3) + " MHz", fmt(xa, 2) + " Γ_opt; light-shift step vs linear" + linPill) +
+      kv("Equivalent peak light shift", fmt(alsEquivalent(TD.K, op), 3) + " Hz", "if all of K is A_LS at the rail's detuning (rail now " + fmt(P.ALS, 3) + " Hz)");
+    document.getElementById("tk-verdict").innerHTML = passes < 1
+      ? `<b>This record is shorter than one pass</b> (${fmt(4 * BLOCK_CYCLES * period / 60, 3)} min): the script cannot align the schedule. Record longer or shorten the period.`
+      : found
+        ? `<b>This draw would print K = ${fmt(Khat, 4)} ± ${fmt(sigK, 2)} Hz/µA</b> (true ${fmt(TD.K, 4)}; the sign comes with the measurement). Verdict: ${verdictText(Khat, sigK)}`
+        : `<b>This run would print "not found, K &lt; ${fmt(Klim, 2)} Hz/µA".</b> That alone is a result if the V_PD2 check showed the modulation: ${TD.K < 1 ? "it rules out the wavelength paths and leaves the amplitude paths." : "but this K should have been found, so raise the step or record longer."}`;
+    // zoom: four periods of the largest block
+    const nz = Math.round(4 * period * FSR), tz = Array.from({ length: nz }, (_, n) => n / FSR);
+    const rz = mulberry(TD.seed * 7919 + 3), FC = OPM.logspace(0.003, FSR / 2, 400);
+    const comps = FC.map((f, j) => { const df = j === 0 ? FC[1] - FC[0] : FC[j] - FC[j - 1]; return [2 * Math.PI * f, Math.sqrt(2 * Sy(f) * df) * TD.noise, 2 * Math.PI * rz()]; });
+    const noiseZ = tz.map((t) => comps.reduce((s, [w, a, ph]) => s + a * Math.cos(w * t + ph), 0));
+    const mz = noiseZ.reduce((s, v) => s + v, 0) / nz;
+    const sqv = (t) => ((t / period) % 1 < 0.5 ? 1 : -1);
+    const stepX = [], stepY = [];
+    for (let j = 0; j < 4; j++) { stepX.push(j * period, (j + 0.5) * period, (j + 0.5) * period, (j + 1) * period); stepY.push(stepMax, stepMax, -stepMax, -stepMax); }
+    const yz = tz.map((t, n) => stepMax * sqv(t) + noiseZ[n] - mz);
+    pTZoom.set({ series: [
+      { id: "r", name: "Readings", x: tz, y: yz, color: "var(--s1)", dots: true, r: 2 },
+      { id: "e", name: "Response K·δI", x: stepX, y: stepY, color: "var(--ink)", width: 2 }
+    ], bands: [0, 1, 2, 3].map((j) => ({ x0: j * period, x1: (j + 0.5) * period, label: j === 0 ? `+${TD.amax} codes` : "" })), xr: [0, 4 * period] });
+    // whole run
+    const tk = ak.map((_, k) => (k + 0.5) * period / 60);
+    const nBlocks = Math.ceil(nPer / BLOCK_CYCLES), blockMin = BLOCK_CYCLES * period / 60;
+    const ylo = Math.min(0, ...ck), yhi = Math.max(...ck, stepMax), span = (yhi - ylo) || 1;
+    const yr = [ylo - 0.08 * span, yhi + 0.22 * span];
+    const vl = [], tx = [];
+    for (let b = 0; b < nBlocks; b++) {
+      if (b > 0) vl.push({ x: b * blockMin, color: "var(--line)" });
+      if (nBlocks <= 16) tx.push({ x: Math.min((b + 0.5) * blockMin, TD.minutes - 0.01), y: yr[1], dy: 13, text: "±" + amps[b % 4] });
+    }
+    pTRun.set({ series: [
+      { id: "c", name: "Per-period fit", x: tk, y: ck, color: "var(--s1)", dots: true, r: 2 },
+      { id: "k", name: "K × scheduled step", x: tk, y: ak.map((a) => TD.K * a * CODE_UA), color: "var(--ink)", width: 2 }
+    ], vlines: vl, texts: tx, yr, xr: [0, TD.minutes] });
+    // table
+    const fIn = (f) => OPM.currentNoise(OPM.logInterp(LZ.f, LZ.a, f), P, op);   // A/rtHz
+    const share = (K, f) => (K * 1e6 * fIn(f)) ** 2 / measAt(f) ** 2;
+    const shareTxt = (v) => (v > 1.005 ? fmt(100 * v, 3) + " %" : pct(100 * v));
+    const rows = [["Amplitude paths only (model)", KS.am], ["All six paths (model, rail settings)", KS.model], ["Enough for the 1 Hz noise", KS.need], ["Your choice above", TD.K]];
+    const interpName = { sense: "voltage ∝ current", anode: "voltage across the VCSEL", power: "voltage ∝ power" }[P.interp];
+    let h = `<thead><tr><th>Outcome</th><th>|K| (Hz/µA)</th><th>Half-step, ±${TD.amax} codes</th><th>Per period</th><th>Whole run</th><th>Found?</th><th>Share at 1 Hz</th><th>Share at 10 Hz</th></tr></thead><tbody>`;
+    for (const [nm, K] of rows) {
+      const st = K * TD.amax * CODE_UA, ok = K >= Klim && passes >= 1;
+      h += `<tr><td>${nm}</td><td class="num">${fmt(K, 3)}</td><td class="num">±${fmt(st, 3)} Hz</td><td class="num">${fmt(st / sc, 2)} σ</td><td class="num">${fmt(K / sigK, 3)} σ</td><td>${ok ? '<span class="pill ok">✓ yes</span>' : '<span class="pill warn">! limit only</span>'}</td><td class="num">${shareTxt(share(K, 1))}</td><td class="num">${shareTxt(share(K, 10))}</td></tr>`;
+    }
+    document.getElementById("tbl-test").innerHTML = h + `</tbody><caption style="caption-side:bottom;text-align:left;font-size:12px;color:var(--muted);padding-top:6px">Driver voltage read as ${interpName} (rail, Laser group). Shares above 100 % mean that K would overshoot the measured noise.</caption>`;
+    // implied noise
+    const F = OPM.logspace(Math.max(0.33, LZ.f[0]), 95, 120);
+    const dIat = (f, interp) => OPM.currentNoise(OPM.logInterp(LZ.f, LZ.a, f), Object.assign({}, P, { interp }), op);
+    pTImp.set({ series: [
+      { id: "m", name: "Measured, 5 October (robust level)", x: binF.filter((f) => f >= 0.3), y: BINS.filter((b) => b[0] >= 0.3).map((b) => b[1]), color: "var(--ink)", dots: true, r: 3 },
+      { id: "s", name: "K·δI, driver voltage ∝ current", x: F, y: F.map((f) => TD.K * 1e6 * dIat(f, "sense")), color: "var(--s1)", width: 2 },
+      { id: "a", name: "K·δI, voltage across the VCSEL", x: F, y: F.map((f) => TD.K * 1e6 * dIat(f, "anode")), color: "var(--s4)", width: 2 }
+    ] });
+    // procedure
+    const def = TD.amax === 16 && Math.abs(period - 0.8) < 1e-9;
+    document.getElementById("tk-config").textContent =
+      "#define ENABLE_LASER_RAMP   0\n#define ENABLE_LASER_SCAN   0\n#define ENABLE_CURRENT_MOD  1\n#define LOOP_DELAY_MS       300\n" +
+      `#define MOD_PERIOD_MS       ${Math.round(period * 1e3)}\n#define MOD_AMPLITUDES      { ${amps.join(", ")} }` + (def ? "   /* defaults */" : "");
+    document.getElementById("tk-cmd").textContent = "python3 laser_current_modulation_test.py analyze run.csv" + (def ? "" : ` --period ${fmt(period, 3)} --amps ${amps.join(",")}`);
+    const dPP = op.eta / op.P0 * TD.amax * CODE_UA * 1e-6;
+    document.getElementById("tk-vpd").textContent = `±${fmt(dPP * 100, 2)} % (±${fmt(dPP * 2000, 2)} mV if V_PD2 sits at 2 V)`;
+    document.getElementById("tk-fmod").textContent = fmt(1 / period, 3) + " Hz";
+    document.getElementById("tk-rec").textContent = `${Math.max(TD.minutes, Math.ceil(4 * BLOCK_CYCLES * period / 60 * 2.5))} minutes`;
+  }
+  // controls
+  document.getElementById("tk-K").addEventListener("input", (e) => { TD.K = tkFrom("K", +e.target.value); drawTest(); });
+  document.getElementById("tk-noise").addEventListener("input", (e) => { TD.noise = tkFrom("noise", +e.target.value); drawTest(); });
+  document.getElementById("tk-amax").addEventListener("change", (e) => { TD.amax = +e.target.value; drawTest(); });
+  document.getElementById("tk-period").addEventListener("input", (e) => { TD.period = +e.target.value / 1000; drawTest(); });
+  document.getElementById("tk-min").addEventListener("input", (e) => { TD.minutes = +e.target.value; drawTest(); });
+  document.getElementById("tk-reseed").addEventListener("click", () => { TD.seed++; drawTest(); });
+  document.getElementById("tk-presets").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-k]"); if (!b) return;
+    TD.K = Math.min(100, Math.max(0.01, modelKs()[b.dataset.k])); syncTestControls(); drawTest();
+  });
+
+  // ---------------- data tab ----------------
+  let dataPlots = null;
+  function drawData() {
+    const fmean = D.fmean, k = conv();
+    if (!dataPlots) {
+      dataPlots = {
+        ts: new Plot("p-ts", { height: 260, xlabel: "Time (s)", ylabel: "f − f̄ (Hz)", xfmt: (v) => fmt(v, 3) + " s" }),
+        raw: new Plot("p-raw", { height: 260, xlabel: "Time (ms)", ylabel: "f − f̄ (Hz)", xfmt: (v) => fmt(v, 3) + " ms" }),
+        spec: new Plot("p-spec", { height: 380, xlog: true, ylog: true, xr: [0.01, 100], xlabel: "Frequency (Hz)" }),
+        thr: new Plot("p-thr", { height: 280, xlog: true, ylog: true, xr: [1e-5, 100], xlabel: "Closed-loop half-width Γ_cl (Hz)", ylabel: "White FM level h₀ (Hz²/Hz)", xfmt: (v) => "Γ_cl " + fmt(v, 2) + " Hz" })
+      };
+      const st = (k2, v, s2) => `<div class="kv"><span class="k">${k2}</span><span class="v">${v}</span><span class="s">${s2}</span></div>`;
+      document.getElementById("stats").innerHTML =
+        st("Readings", D.N.toLocaleString("en-US").replace(/,/g, " "), "one per line, no time stamps") +
+        st("Mean frequency", fmt(fmean, 7) + " Hz", "|B| = " + fmt(fmean / 6.9958 / 1000, 5) + " µT") +
+        st("Reading rate (inferred)", fmt(D.fs, 5) + " /s", "from the 50 Hz line") +
+        st("Record length", fmt(D.N / D.fs, 4) + " s", "") +
+        st("Std of readings", fmt(D.fstd, 3) + " Hz", "mostly the 50 Hz line");
+      let lt = "<thead><tr><th>Line</th><th>Position (Hz)</th><th>RMS (Hz)</th><th>RMS (pT)</th><th style='text-align:left'>Likely source</th></tr></thead><tbody>";
+      const src = { "3.0 Hz": "periodic firmware activity?", "6.0 Hz": "2nd harmonic of 3.0 Hz", "21.5 Hz": "unidentified", "23.0 Hz": "unidentified", "50 Hz mains": "mains field", "150 Hz → 41.7": "mains, 3rd harmonic (folded)", "250 Hz → 58.3": "mains, 5th harmonic (folded)", "100 Hz → 91.7": "mains, 2nd harmonic (folded)" };
+      for (const l of D.lines.slice().sort((a, b) => a.f - b.f)) lt += `<tr><td>${esc(l.label)}</td><td class="num">${fmt(l.f, 4)}</td><td class="num">${fmt(l.rms_Hz, 3)}</td><td class="num">${fmt(l.rms_Hz / GAM, 3)}</td><td class="txt">${src[l.label] || ""}</td></tr>`;
+      document.getElementById("tbl-lines").innerHTML = lt + "</tbody>";
+    }
+    dataPlots.ts.set({ series: [{ id: "t", name: "1-s mean", x: D.ts_1s.map((_, i) => i + 0.5), y: D.ts_1s.map((v) => v - fmean), color: "var(--s1)" }], yfmt: (v) => fmt(v, 3) + " Hz (" + fmt(v / GAM / 1000, 3) + " nT)" });
+    dataPlots.raw.set({ series: [{ id: "r", name: "Reading", x: D.raw.map((_, i) => i / D.fs * 1000), y: D.raw.map((v) => v - fmean), color: "var(--s1)", width: 1.5 }, { id: "d", name: "Reading", x: D.raw.map((_, i) => i / D.fs * 1000), y: D.raw.map((v) => v - fmean), color: "var(--s1)", dots: true, r: 2, legend: false, hover: false }], yfmt: (v) => fmt(v, 3) + " Hz" });
+    const short = { "3.0 Hz": "3.0", "6.0 Hz": "6.0", "21.5 Hz": "21.5", "23.0 Hz": "23.0", "50 Hz mains": "50", "150 Hz → 41.7": "150→41.7", "250 Hz → 58.3": "250→58.3", "100 Hz → 91.7": "100→91.7" };
+    const lines = D.lines.slice().sort((a, b) => a.f - b.f).map((l, i) => ({ x: l.f, label: short[l.label] || l.label, row: i % 4 }));
+    dataPlots.spec.set({ series: [
+      { id: "s", name: "Welch ASD", x: D.meas_disp.map((r) => r[0]), y: D.meas_disp.map((r) => r[1] * k), color: "var(--s1)", width: 1 },
+      { id: "b", name: "Robust level per band", x: BINS.map((b) => b[0]), y: BINS.map((b) => b[1] * k), color: "var(--ink)", dots: true, r: 3 }
+    ], vlines: lines, ylabel: "Frequency noise (" + uLabel() + ")", yfmt: (v) => fmt(v, 3) + " " + uLabel() });
+    const gx = OPM.logspace(1e-5, 100, 50);
+    dataPlots.thr.set({ series: [
+      { id: "tr", name: "h₀ = 3·Γ_cl", x: gx, y: gx.map((g) => 3 * g), color: "var(--meas)", width: 1.5 },
+      { id: "sim", name: "Simulation", x: SUBSIM.map((r) => r[0]), y: SUBSIM.map((r) => r[1]), color: "var(--s1)", dots: true, r: 4 }
+    ], hlines: [{ y: 0.019 * 0.019, label: "measured floor 3.6×10⁻⁴ Hz²/Hz", color: "var(--crit)" }], points: [{ x: 0.019 * 0.019 / 3, y: 0.019 * 0.019, color: "var(--crit)", label: "Γ_cl ≈ 1.2×10⁻⁴ Hz" }], yr: [1e-5, 1000], yfmt: (v) => fmt(v, 3) + " Hz²/Hz" });
+  }
+
+  // ---------------- math tab parameters table ----------------
+  function drawParams() {
+    const op = OPM.laserOP(P, DS);
+    const rows = [
+      ["f₀, oscillation frequency", "14 574.8 Hz", "measured (mean of readings)"],
+      ["f_s, reading rate", "191.67 /s", "inferred from the 50 Hz line"],
+      ["τ, counter gate", "5 ms (≈73 cycles)", "assumed; fits the 5.22 ms spacing"],
+      ["I₀, laser current", "1.36 mA", "ATtiny set point 29 696 / 32 767 × 1.5 mA"],
+      ["δV(f), driver noise", "MFLI scope FFT, V_DC 1.761 V", "measured 19 Nov 2026"],
+      ["η, P₀, r_d at I₀", `${fmt(op.eta, 3)} W/A, ${fmt(op.P0 * 1e6, 3)} µW, ${fmt(op.rd, 3)} Ω`, "datasheet curves, digitised"],
+      ["TC_λ", "0.055 nm/K", "datasheet"],
+      ["R_th, VCSEL thermal resistance", "3 K/mW", "assumed, typical small-aperture VCSEL"],
+      ["dν/dI", `${fmt(op.dnudI * 1e-12, 3)} MHz/µA`, "derived"],
+      ["Δν_L, intrinsic linewidth", "50 MHz", "assumed (datasheet ≤ 100 MHz)"],
+      ["Γ_opt, optical half-width", "300 MHz", "assumed (Doppler, cell near 90 °C)"],
+      ["OD, x", "1, 0", "assumed; x = 0 is the tuned line centre"],
+      ["Γ₀, Γ_P", "75 Hz, 75 Hz", "assumed"],
+      ["ε, loop phase error", "20°", "assumed; large at 14.6 kHz is likely"],
+      ["k_AM, tan θ_h", "0.02 rad, 0.10", "assumed"],
+      ["m, modulation depth", "0.35", "fitted to the high-frequency floor"],
+      ["A_LS, peak light shift", "6 Hz", "set at 75 % of the 8.2 Hz cap the data allow"],
+      ["b₁, β", "44 pT/√Hz, 0.73", "fitted"],
+      ["Band-pass, U19", "41 / 159 kHz × 2, 35 kHz", "board doc (R46, C12, R47, C13; MCP6N11-100 at gain 1001)"],
+      ["P on PD1, responsivity, R_f", "40 µW, 0.55 A/W, 100 kΩ", "assumed, assumed, schematic"],
+      ["Timer single-shot", "35 ps", "TDC7200 typical"],
+      ["Coil-driver noise", "29 pA/√Hz at 10 Hz (filter in)", "board doc, SPICE"]
+    ];
+    document.getElementById("tbl-params").innerHTML = "<thead><tr><th>Parameter</th><th style='text-align:left'>Default</th><th style='text-align:left'>Source</th></tr></thead><tbody>" + rows.map((r) => `<tr><td class="txt">${r[0]}</td><td class="txt num">${r[1]}</td><td class="txt">${r[2]}</td></tr>`).join("") + "</tbody>";
+  }
+
+  // ---------------- tabs ----------------
+  let active = "budget";
+  const TABS = ["budget", "chain", "readout", "test", "data", "math"];
+  let mathDone = false, chainBuilt = false;
+  function show(name) {
+    if (!TABS.includes(name)) name = "budget";
+    active = name;
+    document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+    document.getElementById("bench").hidden = !["budget", "chain", "readout", "test"].includes(name);
+    ["budget", "chain", "readout", "test"].forEach((t) => (document.getElementById("pane-" + t).hidden = t !== name));
+    document.getElementById("pane-data").hidden = name !== "data";
+    document.getElementById("pane-math").hidden = name !== "math";
+    if (name === "budget") drawBudget();
+    if (name === "chain") { if (!chainBuilt) { buildChain(); buildDetail(); chainBuilt = true; } drawChain(); }
+    if (name === "readout") drawReadout();
+    if (name === "test") drawTest();
+    if (name === "data") drawData();
+    if (name === "math") { drawParams(); if (!mathDone && window.MathJax && MathJax.typesetPromise) { mathDone = true; MathJax.typesetPromise([document.getElementById("pane-math")]).catch(() => { mathDone = false; }); } }
+  }
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => { if (location.hash !== "#" + t.dataset.tab) location.hash = t.dataset.tab; else show(t.dataset.tab); }));
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  // MathJax may finish loading after the math tab is opened
+  const mjWait = setInterval(() => { if (window.MathJax && MathJax.typesetPromise) { clearInterval(mjWait); if (active === "math" && !mathDone) { mathDone = true; MathJax.typesetPromise([document.getElementById("pane-math")]); } } }, 400);
+
+  buildControls(); syncControls();
+  E = OPM.evaluate(P, DS, LZ, FQ);
+  drawFindings();
+  show(location.hash.slice(1) || "budget");
+})();
+</script>
